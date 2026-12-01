@@ -1278,6 +1278,16 @@ export default function PacientePerfil() {
         );
       })()}
 
+      {contratos?.[0] && !contratos[0].aceito_em && !(paciente.cpf?.trim() || paciente.rg?.trim()) && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, padding: '10px 14px',
+          borderRadius: 10, background: 'var(--red-bg, #fdecea)', color: 'var(--red)', fontSize: 13,
+        }}>
+          <i className="ti ti-alert-triangle" style={{ fontSize: 18 }} aria-hidden="true" />
+          <div><strong>Ela não consegue assinar o contrato.</strong> Falta CPF ou RG no cadastro: preencha em “Editar dados” ou em “Dados para a nota fiscal”.</div>
+        </div>
+      )}
+
       {vendaRenov && !renovAberta && (
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14,

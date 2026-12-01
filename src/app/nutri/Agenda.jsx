@@ -22,6 +22,7 @@ import { modalidadeDaPaciente, localPadrao, localDoDia } from '../../lib/opcoesP
 import { pacientesComCancelada } from '../../lib/agendaListas.js';
 import { desdeISO, filtroJanela } from '../../lib/janelaAgenda.js';
 import { gravar } from '../../lib/gravar.js';
+import { renovacoesAOferecer } from '../../lib/renovacaoAVencer.js';
 import { filaParaResolver, confirmouAntes, precisaResolver, PARA_RESOLVER_DESDE } from '../../lib/faltas.js';
 import ParaResolver from './_ParaResolver.jsx';
 import ReguaDoDia from './_ReguaDoDia.jsx';
@@ -220,12 +221,14 @@ function rotuloDoDia(dt, agora = new Date()) {
 
 export default function Agenda() {
   const { user } = useSession();
+  const navigate = useNavigate();
   const [consultas, setConsultas] = useState(undefined);
   const [pacientes, setPacientes] = useState([]);
   const [locais, setLocais] = useState([]);
   const [loteAberto, setLoteAberto] = useState(false);
   const [modalState, setModalState] = useState({ open: false, consulta: null, pacienteInicialId: null, remarcando: false });
   const [paraResolverAberta, setParaResolverAberta] = useState(true);
+  const [renovacoesAberta, setRenovacoesAberta] = useState(false);
   const [buscaADefinir, setBuscaADefinir] = useState('');   // filtro da seção "A definir"
 
   // Dias recolhidos na lista "Todas as próximas". Todos nascem EXPANDIDOS:
@@ -487,7 +490,7 @@ export default function Agenda() {
   async function carregarPacientes() {
     if (!user) return;
     const { data } = await supabase
-      .from('pacientes').select('id, nome, modalidade, tipo_plano')
+      .from('pacientes').select('id, nome, modalidade, tipo_plano, status_paciente')
       .eq('nutri_id', user.id).order('nome');
     setPacientes(data ?? []);
   }
@@ -916,6 +919,19 @@ export default function Agenda() {
     }
   }
   const nParaResolver = diasParaResolver.reduce((t, g) => t + g.consultas.length, 0);
+  // Essentia no fim do pacote que ainda não renovou (lib/renovacaoAVencer.js).
+  const renovacoesPendentes = renovacoesAOferecer(consultas ?? [], pacientes, new Date());
+
+  // "Compareceu" em lote para um dia de "Para resolver": uma a uma pela mesma
+  // resolverConsulta (a de sempre), depois de confirmar. O "Desfazer" guarda só
+  // a última — por isso o aviso antes.
+  async function compareceramTodas(grupo) {
+    const n = grupo.consultas.length;
+    if (!await confirmarJanela(
+      `Marcar as ${n} consultas de ${rotuloDoDia(new Date(grupo.consultas[0].data_hora))} como realizadas (compareceram)? ` +
+      'Quem faltou ou cancelou, resolva antes, uma a uma.')) return;
+    for (const c of grupo.consultas) await resolverConsulta(c, 'compareceu');
+  }
 
   // Quem já respondeu sai do painel: o lembrete existe para arrancar a
   // confirmação, e insistir com quem já respondeu é ruído — vale tanto para
@@ -1488,6 +1504,18 @@ export default function Agenda() {
                           · {n} consulta{n > 1 ? 's' : ''} para resolver
                         </span>
                       </div>
+                      {n > 1 && (
+                        <button type="button" onClick={() => compareceramTodas(g)}
+                          title="Marcar todas as consultas deste dia como realizadas"
+                          style={{
+                            minHeight: 30, padding: '0 11px', borderRadius: 20, cursor: 'pointer',
+                            fontFamily: 'var(--font-sans)', fontSize: 11.5, fontWeight: 600,
+                            display: 'inline-flex', alignItems: 'center', gap: 5,
+                            background: '#eaf5ec', color: '#2f6b3a', border: '1px solid #2f6b3a',
+                          }}>
+                          <i className="ti ti-checks" aria-hidden="true" /> Todas compareceram
+                        </button>
+                      )}
                     </div>
                     {g.consultas.map((c, i) => (
                       <ConsultaRow key={c.id} c={c} isLast={i === n - 1}
@@ -1503,6 +1531,34 @@ export default function Agenda() {
                   </div>
                 );
               })}
+            </>
+          )}
+
+          {renovacoesPendentes.length > 0 && (
+            <>
+              <TituloRecolhivel aberta={renovacoesAberta} onAlternar={() => setRenovacoesAberta(a => !a)}>
+                Renovação a oferecer ({renovacoesPendentes.length})
+              </TituloRecolhivel>
+              {renovacoesAberta && (
+                <div className="card" style={{ padding: 0 }}>
+                  {renovacoesPendentes.map((r, i) => (
+                    <button key={r.pacienteId} type="button"
+                      onClick={() => navigate(`/nutri/pacientes/${r.pacienteId}`, { state: { from: '/nutri/agenda', label: 'Agenda' } })}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
+                        padding: '11px 16px', background: 'none', border: 'none', cursor: 'pointer',
+                        borderBottom: i === renovacoesPendentes.length - 1 ? 'none' : '0.5px solid #f5f0e8',
+                        fontFamily: 'inherit', color: 'inherit',
+                      }}>
+                      <i className="ti ti-refresh" aria-hidden="true" style={{ fontSize: 16, color: 'var(--gold-deep, #a08456)' }} />
+                      <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>{r.nome}</span>
+                      <span style={{ fontSize: 12, color: 'var(--text3)' }}>
+                        {r.rotulo} {r.jaPassou ? 'foi' : 'é'} em {dataConsultaBR(r.quando).split(' às ')[0]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           )}
 

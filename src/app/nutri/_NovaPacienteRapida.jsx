@@ -619,6 +619,12 @@ export default function NovaPacienteRapida({ nutriId, onClose, onCriada }) {
               </div>
             </div>
 
+            {tipoPlano === 'essentia' && !cpf.trim() && !rg.trim() && (
+              <div style={{ fontSize: 12, color: 'var(--orange, #b45309)', background: '#fdf1e7', borderRadius: 8, padding: '7px 10px', marginTop: 10 }}>
+                Plano Essentia: sem CPF ou RG ela não consegue assinar o contrato e entrar no app. Preencha um dos dois.
+              </div>
+            )}
+
             <Rotulo texto="Endereço" marcado={daIa.has('endereco')} />
             <input value={endereco}
               onChange={e => editar('endereco', setEndereco, e.target.value)}
