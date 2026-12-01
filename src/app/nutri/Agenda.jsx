@@ -884,10 +884,17 @@ export default function Agenda() {
   inicioAmanha.setDate(inicioAmanha.getDate() + 1);
   const fimJanela = new Date(inicioAmanha);
   fimJanela.setDate(fimJanela.getDate() + 7);
-  const diasVisiveis = diasFuturos.filter(g => {
-    const t = new Date(g.consultas[0].data_hora).getTime();
-    return t >= inicioAmanha.getTime() && t < fimJanela.getTime();
-  });
+  // Consulta com a data OCULTA da paciente (a nutri está reagendando) não entra
+  // nesta lista: não há o que confirmar nem lembrar enquanto ela está oculta. Um
+  // dia que fica sem nenhuma consulta some junto. Continua nos outros lugares
+  // (calendário, cartão do dia, "Para resolver").
+  const diasVisiveis = diasFuturos
+    .filter(g => {
+      const t = new Date(g.consultas[0].data_hora).getTime();
+      return t >= inicioAmanha.getTime() && t < fimJanela.getTime();
+    })
+    .map(g => ({ ...g, consultas: g.consultas.filter(c => !c.oculta_paciente) }))
+    .filter(g => g.consultas.length > 0);
 
   // "Para resolver", agora por dia: as consultas que já passaram e seguem
   // agendadas, agrupadas no dia delas (mais antigo primeiro), cada grupo num
@@ -2577,6 +2584,11 @@ function ConsultaRow({ c, isLast, onClick, onToggleConfirmada, onToggleNaoConfir
   const resolvivel = typeof onResolver === 'function' && precisaResolver(c, new Date())
     && new Date(c.data_hora).getTime() >= new Date(PARA_RESOLVER_DESDE).getTime();
   const faltou = c.status === 'agendada' && !!c.faltou_em;
+  // Na consulta que já passou (linha de "Para resolver") o "Marcar confirmada" /
+  // "Confirmou no app" continua à mostra: saber se ela tinha confirmado ajuda a
+  // decidir entre Compareceu e Faltou. "Não confirmou" não: depois da hora não
+  // faz mais sentido.
+  const confirmarPassada = resolvivel && typeof onToggleConfirmada === 'function' && !!c.data_hora;
   const [resolvendo, setResolvendo] = useState(false);
   async function resolver(e, acao) {
     e.stopPropagation();
@@ -2755,7 +2767,7 @@ function ConsultaRow({ c, isLast, onClick, onToggleConfirmada, onToggleNaoConfir
                 <i className="ti ti-calendar-x" aria-hidden="true" /> Faltou
               </span>
             )}
-            {confirmavel && (
+            {(confirmavel || confirmarPassada) && (
               <button
                 onClick={alternarConfirmada}
                 title={confirmada
