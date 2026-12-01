@@ -2642,8 +2642,7 @@ function ConsultaRow({ c, isLast, onClick, onToggleConfirmada, onToggleNaoConfir
   const faltou = c.status === 'agendada' && !!c.faltou_em;
   // Na consulta que já passou (linha de "Para resolver") o "Marcar confirmada" /
   // "Confirmou no app" continua à mostra: saber se ela tinha confirmado ajuda a
-  // decidir entre Compareceu e Faltou. "Não confirmou" não: depois da hora não
-  // faz mais sentido.
+  // decidir entre Compareceu e Faltou. O "Não confirmou" também (pedido de 01/12).
   const confirmarPassada = resolvivel && typeof onToggleConfirmada === 'function' && !!c.data_hora;
   const [resolvendo, setResolvendo] = useState(false);
   async function resolver(e, acao) {
@@ -2857,7 +2856,7 @@ function ConsultaRow({ c, isLast, onClick, onToggleConfirmada, onToggleNaoConfir
                 erro — ela segue agendada, só sem confirmação. Vermelho nesta
                 fileira leria como cancelamento. Ativo inverte para fundo
                 escuro, para não se confundir com o "Remarcar" ao lado. */}
-            {confirmavel && typeof onToggleNaoConfirmada === 'function' && (
+            {(confirmavel || confirmarPassada) && typeof onToggleNaoConfirmada === 'function' && (
               <button
                 onClick={alternarNaoConfirmada}
                 title={naoConfirmou
