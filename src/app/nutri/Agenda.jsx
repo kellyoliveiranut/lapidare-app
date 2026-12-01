@@ -225,6 +225,7 @@ export default function Agenda() {
   const [locais, setLocais] = useState([]);
   const [loteAberto, setLoteAberto] = useState(false);
   const [modalState, setModalState] = useState({ open: false, consulta: null, pacienteInicialId: null, remarcando: false });
+  const [paraResolverAberta, setParaResolverAberta] = useState(true);
   const [buscaADefinir, setBuscaADefinir] = useState('');   // filtro da seção "A definir"
 
   // Dias recolhidos na lista "Todas as próximas". Todos nascem EXPANDIDOS:
@@ -888,6 +889,27 @@ export default function Agenda() {
     return t >= inicioAmanha.getTime() && t < fimJanela.getTime();
   });
 
+  // "Para resolver", agora por dia: as consultas que já passaram e seguem
+  // agendadas, agrupadas no dia delas (mais antigo primeiro), cada grupo num
+  // cartão igual ao dos "Próximos 7 dias". A regra de quem entra é a de sempre
+  // (filaParaResolver); só mudou onde aparece.
+  const diasParaResolver = [];
+  {
+    const porChave = new Map();
+    const ordenadas = filaParaResolver(consultas ?? [], new Date())
+      .sort((a, b) => new Date(a.data_hora).getTime() - new Date(b.data_hora).getTime());
+    const chaveHoje = chaveDia(new Date());
+    for (const c of ordenadas) {
+      const chave = chaveDia(new Date(c.data_hora));
+      // As de hoje já estão no cartão "Consultas em hoje", com os mesmos botões.
+      if (chave === chaveHoje) continue;
+      let g = porChave.get(chave);
+      if (!g) { g = { chave, consultas: [] }; porChave.set(chave, g); diasParaResolver.push(g); }
+      g.consultas.push(c);
+    }
+  }
+  const nParaResolver = diasParaResolver.reduce((t, g) => t + g.consultas.length, 0);
+
   // Quem já respondeu sai do painel: o lembrete existe para arrancar a
   // confirmação, e insistir com quem já respondeu é ruído — vale tanto para
   // quem confirmou (nutri pelo WhatsApp ou paciente pelo app) quanto para quem
@@ -1002,7 +1024,9 @@ export default function Agenda() {
   const paraResolverEl = (embutido) => (
     <ParaResolver
       embutido={embutido}
-      fila={filaParaResolver(consultas ?? [], new Date())}
+      // A fila saiu daqui: cada consulta que já passou aparece na lista, dentro
+      // do cartão do PRÓPRIO dia. Este componente ficou só com o "Desfazer".
+      fila={[]}
       onResolver={resolverConsulta}
       desfazer={desfazerResolver}
       onDesfazer={desfazerUltimaResolucao}
@@ -1438,6 +1462,43 @@ export default function Agenda() {
       {/* Listas tradicionais */}
       {consultas !== undefined && (
         <>
+          {nParaResolver > 0 && (
+            <>
+              <TituloRecolhivel aberta={paraResolverAberta} onAlternar={() => setParaResolverAberta(a => !a)}>
+                Para resolver ({nParaResolver}) · consultas que já passaram
+              </TituloRecolhivel>
+              {paraResolverAberta && diasParaResolver.map(g => {
+                const n = g.consultas.length;
+                return (
+                  <div key={g.chave} className="card" style={{ padding: 0, marginBottom: 8, borderLeft: '3px solid #e0b36a' }}>
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px',
+                      background: '#fff8ec', borderBottom: '0.5px solid #f0dcb8',
+                    }}>
+                      <div style={{ flex: 1, fontSize: 13, fontWeight: 600, color: '#7a4b00' }}>
+                        {rotuloDoDia(new Date(g.consultas[0].data_hora))}
+                        <span style={{ fontWeight: 400, marginLeft: 6 }}>
+                          · {n} consulta{n > 1 ? 's' : ''} para resolver
+                        </span>
+                      </div>
+                    </div>
+                    {g.consultas.map((c, i) => (
+                      <ConsultaRow key={c.id} c={c} isLast={i === n - 1}
+                        onClick={() => abrirEdit(c)}
+                        onToggleConfirmada={toggleConfirmada}
+                        onToggleNaoConfirmada={toggleNaoConfirmada}
+                        onToggleOculta={toggleOculta}
+                        onRemarcar={() => abrirRemarcar(c)}
+                        onResolver={resolverConsulta}
+                        remarcandoAgora={mandandoId === c.id}
+                        corDoTipo />
+                    ))}
+                  </div>
+                );
+              })}
+            </>
+          )}
+
           {aDefinir.length > 0 && (
             <>
               {/* Com filtro ativo o contador vira "3 de 42": sem isso ele diria
