@@ -8,6 +8,7 @@ import { separarEndereco } from '../../lib/separarEndereco.js';
 import { formatarCep } from '../../lib/dadosNotaFiscal.js';
 import { buscarPorCep, buscarPorEndereco, filtrarCandidatos, rotuloCandidato } from '../../lib/cepBusca.js';
 import DateInput from '../../components/DateInput.jsx';
+import { buscarDuplicada, mensagemDuplicada } from '../../lib/pacienteDuplicada.js';
 
 // Teto do texto colado. Protege custo e o max_tokens da resposta: uma conversa
 // inteira de WhatsApp colada por engano não tem por que virar prompt.
@@ -324,6 +325,7 @@ export default function NovaPacienteRapida({ nutriId, onClose, onCriada }) {
   }
 
   async function salvar() {
+    if (salvando) return;   // segundo clique enquanto o primeiro ainda grava
     setErro(null);
     if (!nome.trim()) return setErro('Informe o nome.');
     if (!telefone.trim()) return setErro('Informe o telefone.');
@@ -348,6 +350,12 @@ export default function NovaPacienteRapida({ nutriId, onClose, onCriada }) {
 
     setSalvando(true);
     const emailVal = email.trim().toLowerCase() || null;
+
+    // Trava de duplicada: mesmo CPF, e-mail ou nome em ficha da mesma nutri,
+    // ativa ou não. Erro ao conferir também barra — na dúvida, não cria.
+    const dup = await buscarDuplicada(supabase, nutriId, { nome, cpf, email: emailVal });
+    if (dup.erro) { setSalvando(false); return setErro(dup.erro); }
+    if (dup.duplicada) { setSalvando(false); return setErro(mensagemDuplicada(dup.duplicada)); }
 
     const linhaPaciente = {
         nutri_id: nutriId,
@@ -577,7 +585,7 @@ export default function NovaPacienteRapida({ nutriId, onClose, onCriada }) {
               }}>
                 <i className="ti ti-alert-triangle" style={{ fontSize: 13 }} aria-hidden="true"></i>{' '}
                 Já existe uma paciente com este CPF: <strong>{duplicado.nome}</strong>.
-                Pode salvar assim mesmo, se forem fichas diferentes.
+                O cadastro não será feito de novo — abra a ficha dela.
               </div>
             )}
 

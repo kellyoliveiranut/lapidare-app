@@ -10,6 +10,7 @@ import { linkConvite, mensagemConviteEncoded, convitePendenteVencido } from '../
 import { OBJETIVOS } from '../../lib/objetivos.js';
 import { SEXOS, PLANOS, MODALIDADES } from '../../lib/opcoesPaciente.js';
 import { perguntasParaPaciente } from '../../lib/checkinVariacao.js';
+import { buscarDuplicada, mensagemDuplicada } from '../../lib/pacienteDuplicada.js';
 import DateInput from '../../components/DateInput.jsx';
 
 import { confirmar as confirmarJanela, avisar as avisarJanela } from '../../lib/dialogos.js';
@@ -202,6 +203,7 @@ export default function Cadastrar() {
 
   async function salvar(e) {
     e?.preventDefault?.();
+    if (busy) return;   // segundo clique enquanto o primeiro ainda grava
     setErro(null); setSucesso(null);
     if (!nome.trim()) return setErro('Informe o nome.');
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Email inválido.');
@@ -228,6 +230,13 @@ export default function Cadastrar() {
 
     setBusy(true);
     const emailVal = email.trim().toLowerCase() || null;
+
+    // Trava de duplicada: mesmo nome, e-mail (aqui não há CPF) em ficha da mesma
+    // nutri, ativa ou não. Erro ao conferir também barra — na dúvida, não cria.
+    const dup = await buscarDuplicada(supabase, user.id, { nome, email: emailVal });
+    if (dup.erro) { setBusy(false); return setErro(dup.erro); }
+    if (dup.duplicada) { setBusy(false); return setErro(mensagemDuplicada(dup.duplicada)); }
+
     const pacientePayload = {
       nutri_id: user.id,
       nome: nome.trim(),
