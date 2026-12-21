@@ -178,6 +178,13 @@ export default function PacientePerfil() {
     ehEssentia: planoEssentia, ativa: paciente?.status_paciente === 'ativo',
     vendas: vendasRenov, consultas: acompList,
   }), [planoEssentia, paciente?.status_paciente, vendasRenov, acompList]);
+  // Data da renovação: da venda "Renovação" mais recente (data_venda; sem ela, o dia do registro).
+  const dataRenovacao = useMemo(() => {
+    const v = (vendasRenov ?? []).slice()
+      .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
+    const d = v?.data_venda ?? v?.created_at;
+    return d ? { texto: dataBR(d), valor: v?.valor_total } : null;
+  }, [vendasRenov]);
   const { slots: slotsPlano, outras: outrasConsultas } = useMemo(
     () => montarSlots(paciente?.tipo_plano, acompList ?? []),
     [paciente?.tipo_plano, acompList],
@@ -1306,7 +1313,7 @@ export default function PacientePerfil() {
         }}>
           <i className="ti ti-refresh" style={{ fontSize: 18, color: 'var(--gold-deep, #a08456)' }} aria-hidden="true" />
           <div style={{ flex: '1 1 220px', fontSize: 13, color: 'var(--dark)' }}>
-            <strong>Renovação vendida.</strong> Agende as 6 consultas (Renovação 1 a 6) — o contrato de renovação é gerado junto.
+            <strong>Renovação vendida{vendaRenov.data_venda ? ` em ${dataBR(vendaRenov.data_venda)}` : ''}.</strong> Agende as 6 consultas (Renovação 1 a 6) — o contrato de renovação é gerado junto.
           </div>
           <button onClick={() => setRenovAberta(true)} style={{
             background: 'var(--gold-deep, #a08456)', color: '#fff', border: 'none', borderRadius: 8,
@@ -1369,8 +1376,14 @@ export default function PacientePerfil() {
             color: 'var(--muted)', fontWeight: 500,
             padding: '10px 14px 8px',
             borderBottom: '0.5px solid var(--hair)',
+            display: 'flex', justifyContent: 'space-between', gap: 8,
           }}>
-            Consultas agendadas
+            <span>Consultas agendadas</span>
+            {dataRenovacao && (
+              <span style={{ textTransform: 'none', letterSpacing: 0, fontSize: 11 }}>
+                Renovação vendida em {dataRenovacao.texto}
+              </span>
+            )}
           </div>
           {erroAcomp && (
             <div style={{
