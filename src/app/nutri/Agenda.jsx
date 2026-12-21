@@ -444,7 +444,7 @@ export default function Agenda() {
   async function carregar() {
     if (!user) return;
     const colunasSemFaltou = `
-        id, data_hora, duracao_min, tipo, status, modalidade, local_id, obs,
+        id, data_hora, duracao_min, tipo, status, modalidade, local_id, obs, encerrada_em,
         lembrete_ativo, lembrete_enviado,
         confirmada_em, confirmada_por, nao_confirmada_em, nao_confirmada_por, remarcada_de, oculta_paciente,
         paciente:pacientes(id, nome)

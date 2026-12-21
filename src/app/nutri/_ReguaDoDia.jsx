@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { partesLocaisISO, isoLocalDeData } from '../../lib/utils.js';
 import { tipoColor, modalidadeInfo } from '../../lib/consultaVisual.js';
+import { ocupaHorario } from '../../lib/agendaConflitos.js';
 import {
   MIN_INICIO, MIN_FIM, ALTURA_HORA, ALTURA_TOTAL, HORAS_CHEIAS,
   DURACAO_TAREFA_MIN, topoDe, alturaDe, minutosDeHHMM, hhmm,
@@ -210,12 +211,17 @@ export default function ReguaDoDia({
           {/* Blocos */}
           {dentro.map(it => {
             const largura = 100 / it.nFaixas;
+            // Atendida antes da hora marcada: o registro fica, mas sozinha ela
+            // encolhe e deixa o resto do horário clicável para outra paciente.
+            const liberou = it.kind === 'consulta' && it.nFaixas === 1 && !ocupaHorario(it.dado);
             const estilo = {
               position: 'absolute',
               top: topoDe(it.inicio),
               height: Math.max(alturaDe(it.fim - it.inicio), 22),
               left: `calc(${LARGURA_CALHA}px + ${it.faixa * largura}%)`,
-              width: `calc(${largura}% - ${LARGURA_CALHA * largura / 100}px - 4px)`,
+              width: liberou
+                ? `calc(38% - ${LARGURA_CALHA * 0.38}px - 4px)`
+                : `calc(${largura}% - ${LARGURA_CALHA * largura / 100}px - 4px)`,
               zIndex: 2,
             };
             return it.kind === 'consulta'
