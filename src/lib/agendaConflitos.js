@@ -38,6 +38,22 @@ import { validarDiaConsulta, feriadoDe, formatarBR } from './feriados.js';
 
 const MS_DIA = 24 * 3600 * 1000;
 
+/**
+ * A consulta ainda segura o horário agendado? Não segura se foi cancelada, se
+ * está "a definir" ou se já foi REALIZADA e encerrada ANTES da hora marcada
+ * (a paciente foi atendida mais cedo, pedido de 2026-12-21): o registro fica
+ * na agenda, e o horário marcado fica livre para outra paciente.
+ */
+export function ocupaHorario(c) {
+  if (!c?.data_hora || c.status === 'cancelada') return false;
+  if (c.status === 'realizada' && c.encerrada_em) {
+    const fim = new Date(c.encerrada_em).getTime();
+    const ini = new Date(c.data_hora).getTime();
+    if (!Number.isNaN(fim) && !Number.isNaN(ini) && fim <= ini) return false;
+  }
+  return true;
+}
+
 // Duração assumida para consulta GRAVADA sem duração (ver horariosLivres).
 // Mesmo valor do padrão da Agenda e do default da coluna (2026-09-18b).
 const DURACAO_LEGADA_MIN = 30;
@@ -136,7 +152,7 @@ export function horariosLivres({
   if (!data || !(Number(duracaoMin) > 0)) return [];
   const ignorar = new Set(ignorarIds.filter(Boolean));
   const ocupadas = (consultas ?? [])
-    .filter(c => c?.data_hora && c.status !== 'cancelada' && !ignorar.has(c.id))
+    .filter(c => ocupaHorario(c) && !ignorar.has(c.id))
     .map(c => {
       const p = partesLocaisISO(c.data_hora);
       const dur = Number(c.duracao_min) > 0 ? Number(c.duracao_min) : DURACAO_LEGADA_MIN;
@@ -455,7 +471,7 @@ export async function verificarAgenda(supabase, {
 
   const { data: existentes, error: errCons } = await supabase
     .from('consultas')
-    .select('id, paciente_id, data_hora, duracao_min, paciente:pacientes(nome)')
+    .select('id, paciente_id, data_hora, duracao_min, status, encerrada_em, paciente:pacientes(nome)')
     .eq('nutri_id', nutriId)
     .neq('status', 'cancelada')
     .not('data_hora', 'is', null)
@@ -468,7 +484,7 @@ export async function verificarAgenda(supabase, {
   for (const it of validos) {
     const alvo = intervaloConsulta(it.data, it.hora, it.duracaoMin);
     for (const c of existentes ?? []) {
-      if (ignorar.has(c.id)) continue;
+      if (ignorar.has(c.id) || !ocupaHorario(c)) continue;
       const p = partesLocaisISO(c.data_hora);
       if (!intervalosSeCruzam(alvo, intervaloConsulta(p.data, p.hora, c.duracao_min))) continue;
       const faixa = `${dataBR(p.data)}, das ${p.hora} às ${horaMais(p.hora, c.duracao_min)}`;
@@ -524,7 +540,7 @@ export async function carregarOcupacaoDoDia(supabase, { nutriId, data }) {
   const [cons, bloq] = await Promise.all([
     supabase
       .from('consultas')
-      .select('id, data_hora, duracao_min, status')
+      .select('id, data_hora, duracao_min, status, encerrada_em')
       .eq('nutri_id', nutriId)
       .neq('status', 'cancelada')
       .not('data_hora', 'is', null)

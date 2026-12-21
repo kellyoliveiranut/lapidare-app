@@ -240,6 +240,17 @@ t('feriado', 'confirm só com conflitos: título de antes',
   textoConfirmacao([{ tipo: 'conflito', texto: 'A.' }, { tipo: 'conflito', texto: 'B.' }]),
   '2 conflitos de horário:\n\n• A.\n• B.\n\nAgendar mesmo assim?');
 
+// ─── atendida antes da hora: libera o horário marcado (2026-12-21) ────
+const { ocupaHorario, horariosLivres: hl } = M;
+const wilma = { id: 'w', data_hora: '2026-12-21T17:00:00Z', duracao_min: 30, status: 'realizada', encerrada_em: '2026-12-21T14:25:34Z' };
+t('antes', 'realizada e encerrada ANTES da hora marcada não ocupa', ocupaHorario(wilma), false);
+t('antes', 'realizada encerrada depois do início ocupa', ocupaHorario({ ...wilma, encerrada_em: '2026-12-21T17:25:00Z' }), true);
+t('antes', 'realizada sem encerrada_em ocupa', ocupaHorario({ ...wilma, encerrada_em: null }), true);
+t('antes', 'agendada ocupa mesmo com encerrada_em antigo', ocupaHorario({ ...wilma, status: 'agendada' }), true);
+t('antes', 'cancelada não ocupa', ocupaHorario({ ...wilma, status: 'cancelada' }), false);
+t('antes', '14:00 aparece livre com a Wilma atendida cedo', hl({ data: '2026-12-21', duracaoMin: 30, consultas: [wilma], grade: ['13:30', '14:00', '14:30'] }), ['13:30', '14:00', '14:30']);
+t('antes', '14:00 continua ocupado sem a regra (encerrada depois)', hl({ data: '2026-12-21', duracaoMin: 30, consultas: [{ ...wilma, encerrada_em: '2026-12-21T17:25:00Z' }], grade: ['13:30', '14:00', '14:30'] }), ['13:30', '14:30']);
+
 // ─── saída ───────────────────────────────────────────────────────────
 let grupoAtual = '';
 for (const c of casos) {
