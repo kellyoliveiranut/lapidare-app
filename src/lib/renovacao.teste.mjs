@@ -1,4 +1,4 @@
-import { TIPOS_RENOVACAO, numeroDaRenovacao, ehTipoRenovacao, ehServicoRenovacao, temConsultasDeRenovacao, vendaPedindoRenovacao as v } from './renovacao.js';
+import { TIPOS_RENOVACAO, numeroDaRenovacao, ehTipoRenovacao, ehServicoRenovacao, temConsultasDeRenovacao, vendaPedindoRenovacao as v, pacoteConcluidoSemRenovar as pc } from './renovacao.js';
 let ok = 0, bad = 0;
 const t = (n, a, b) => { const x = JSON.stringify(a) === JSON.stringify(b); x ? ok++ : bad++; console.log((x ? '  PASS  ' : '  FALHA  ') + n + (x ? '' : `  (esperado ${JSON.stringify(b)}, obteve ${JSON.stringify(a)})`)); };
 t('seis tipos', TIPOS_RENOVACAO, ['renovacao_1','renovacao_2','renovacao_3','renovacao_4','renovacao_5','renovacao_6']);
@@ -23,6 +23,14 @@ t('pede: pega a venda mais recente', v({ ehEssentia: true, ativa: true, vendas: 
 const vA = { id: 'x', servico: 'Renovação', created_at: '2026-11-01T10:00:00Z' };
 t('renovação antiga (consulta criada depois da venda) não reaparece', v({ ehEssentia: true, ativa: true, vendas: [vA], consultas: [{ tipo: 'primeira', status: 'agendada', created_at: '2026-11-02T10:00:00Z' }] }), null);
 t('só consultas anteriores à venda: oferece', v({ ehEssentia: true, ativa: true, vendas: [vA], consultas: [{ tipo: 'consulta_6', status: 'realizada', created_at: '2026-10-01T10:00:00Z' }] })?.id, 'x');
+const c6 = { tipo: 'consulta_6', status: 'realizada', data_hora: '2026-12-11T18:30:00Z' };
+t('pacote concluído, sem renovar: avisa', pc({ ehEssentia: true, ativa: true, vendas: [], consultas: [c6] }), true);
+t('Consulta 6 só agendada: não avisa', pc({ ehEssentia: true, ativa: true, vendas: [], consultas: [{ ...c6, status: 'agendada' }] }), false);
+t('com venda de Renovação: não avisa (vale o botão)', pc({ ehEssentia: true, ativa: true, vendas: [{ servico: 'Renovação' }], consultas: [c6] }), false);
+t('já tem consultas de renovação: não avisa', pc({ ehEssentia: true, ativa: true, vendas: [], consultas: [c6, { tipo: 'renovacao_1', status: 'agendada' }] }), false);
+t('renovou pelo caminho antigo (primeira depois): não avisa', pc({ ehEssentia: true, ativa: true, vendas: [], consultas: [c6, { tipo: 'primeira', status: 'agendada', data_hora: '2026-12-20T18:30:00Z' }] }), false);
+t('não é Essentia: não avisa', pc({ ehEssentia: false, ativa: true, vendas: [], consultas: [c6] }), false);
+t('inativa: não avisa', pc({ ehEssentia: true, ativa: false, vendas: [], consultas: [c6] }), false);
 console.log(`${ok} passaram, ${bad} falharam, ${ok + bad} no total`);
 process.exit(bad ? 1 : 0);
 

@@ -35,7 +35,7 @@ import { confirmar as confirmarJanela, avisar as avisarJanela } from '../../lib/
 import ModalShell from '../../components/ModalShell.jsx';
 import { CATEGORIAS_SUGERIDAS, mover as moverItem, resumo as resumoSubs, importarSubstituicoes } from '../../lib/substituicoes.js';
 import { montarSlots, rotuloTipo, ehPlanoEssentia } from '../../lib/slotsConsultas.js';
-import { TIPOS_RENOVACAO, vendaPedindoRenovacao } from '../../lib/renovacao.js';
+import { TIPOS_RENOVACAO, vendaPedindoRenovacao, pacoteConcluidoSemRenovar } from '../../lib/renovacao.js';
 import { criarContratoPendente } from '../../lib/contratoEssentia.js';
 import { faltandoParaNota } from '../../lib/dadosNotaFiscal.js';
 import { horariosDoPacote } from '../../lib/horariosDoPacote.js';
@@ -145,7 +145,7 @@ export default function PacientePerfil() {
   }, [id, user?.id, financeiroAberto]);
   // Renovação: venda do serviço "Renovação" → o Essentia oferece gerar o contrato
   // de renovação e as 6 consultas (Renovação 1 a 6). A secretária também pode (o registro de atividade guarda quem fez).
-  const [vendasRenov, setVendasRenov] = useState([]);
+  const [vendasRenov, setVendasRenov] = useState(null);
   const [renovAberta, setRenovAberta] = useState(false);
   useEffect(() => {
     if (!id || !user?.id) return;
@@ -185,6 +185,10 @@ export default function PacientePerfil() {
     const d = v?.data_venda ?? v?.created_at;
     return d ? { texto: dataBR(d), valor: v?.valor_total } : null;
   }, [vendasRenov]);
+  const avisoPacoteConcluido = useMemo(() => acompList == null || vendasRenov == null ? false : pacoteConcluidoSemRenovar({
+    ehEssentia: planoEssentia, ativa: paciente?.status_paciente === 'ativo',
+    vendas: vendasRenov, consultas: acompList,
+  }), [planoEssentia, paciente?.status_paciente, vendasRenov, acompList]);
   const { slots: slotsPlano, outras: outrasConsultas } = useMemo(
     () => montarSlots(paciente?.tipo_plano, acompList ?? []),
     [paciente?.tipo_plano, acompList],
@@ -1302,6 +1306,22 @@ export default function PacientePerfil() {
         }}>
           <i className="ti ti-alert-triangle" style={{ fontSize: 18 }} aria-hidden="true" />
           <div><strong>Ela não consegue assinar o contrato.</strong> Falta CPF ou RG no cadastro: preencha em “Editar dados” ou em “Dados para a nota fiscal”.</div>
+        </div>
+      )}
+
+      {avisoPacoteConcluido && !vendaRenov && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14,
+          padding: '10px 14px', borderRadius: 10, background: 'var(--bg2, #f5f0e8)',
+          border: '0.5px solid var(--hair)',
+        }}>
+          <i className="ti ti-circle-check" style={{ fontSize: 18, color: 'var(--green, #3a7a46)' }} aria-hidden="true" />
+          <div style={{ flex: '1 1 220px', fontSize: 13, color: 'var(--dark)' }}>
+            <strong>Pacote concluído.</strong> Se ela vai renovar, registre a venda “Renovação” no Financeiro: o botão para agendar as 6 consultas aparece em seguida.
+          </div>
+          <button className="btn-outline" onClick={() => setFinanceiroAberto(true)} style={{ whiteSpace: 'nowrap' }}>
+            Registrar renovação
+          </button>
         </div>
       )}
 

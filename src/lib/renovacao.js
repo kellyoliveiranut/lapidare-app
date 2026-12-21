@@ -55,3 +55,24 @@ export function vendaPedindoRenovacao({ ehEssentia, ativa, vendas, consultas }) 
   if (quando && (consultas ?? []).some(c => c && c.status !== 'cancelada' && String(c.created_at ?? '') >= quando)) return null;
   return maisRecente;
 }
+
+/**
+ * Aviso "Pacote concluído" no perfil (pedido de 2026-12-21): Essentia ativa
+ * que REALIZOU a Consulta 6, ainda não renovou e não tem venda de Renovação.
+ * Serve para lembrar de registrar a venda — é ela que libera o botão
+ * "Agendar renovação". Renovação pelo caminho antigo (uma `primeira` depois da
+ * Consulta 6) e quem já tem consultas de renovação não entram.
+ */
+export function pacoteConcluidoSemRenovar({ ehEssentia, ativa, vendas, consultas }) {
+  if (!ehEssentia || !ativa) return false;
+  const validas = (consultas ?? []).filter(c => c && c.status !== 'cancelada');
+  if (temConsultasDeRenovacao(validas)) return false;
+  if ((vendas ?? []).some(v => v && ehServicoRenovacao(v.servico))) return false;
+  const ms = v => { const t = new Date(v).getTime(); return Number.isNaN(t) ? null : t; };
+  const seis = validas.filter(c => c.tipo === 'consulta_6' && c.status === 'realizada')
+    .sort((a, b) => (ms(b.data_hora) ?? 0) - (ms(a.data_hora) ?? 0))[0];
+  if (!seis) return false;
+  const t = ms(seis.data_hora);
+  if (t != null && validas.some(c => c.tipo === 'primeira' && (ms(c.data_hora) ?? 0) > t)) return false;
+  return true;
+}
