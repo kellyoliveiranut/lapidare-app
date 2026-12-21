@@ -150,10 +150,20 @@ export default function PacientePerfil() {
   useEffect(() => {
     if (!id || !user?.id) return;
     let vivo = true;
-    supabase.from('vendas').select('id, servico, valor_total, created_at, data_venda')
+    const buscar = () => supabase.from('vendas').select('id, servico, valor_total, created_at, data_venda')
       .eq('paciente_id', id).eq('nutri_id', user.id).ilike('servico', 'renova%')
       .then(({ data, error }) => { if (vivo && !error) setVendasRenov(data ?? []); });
-    return () => { vivo = false; };
+    buscar();
+    // Venda registrada em outra tela/aba enquanto este perfil ficou aberto
+    // (2026-12-21): ao voltar para a aba, lê de novo — o botão "Agendar renovação" aparece sem recarregar.
+    const aoVoltar = () => { if (document.visibilityState === 'visible') buscar(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
+    return () => {
+      vivo = false;
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
+    };
   }, [id, user?.id, financeiroAberto, renovAberta]);
   const faltaNota = paciente ? faltandoParaNota(paciente) : [];
   const avisoFinanceiro = paciente?.status_paciente === 'ativo'
