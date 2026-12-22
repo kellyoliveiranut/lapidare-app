@@ -171,6 +171,12 @@ export function horariosLivres({
  * os inícios entre 12:00 e esse horário. Manhã e horários depois dele ficam.
  * Sem local, sem regra ou regra inválida → a grade inteira.
  */
+/** Inícios que a regra do local esconderia (o resto da grade inteira). */
+export function foraDaRegraDoLocal(local, grade = HORARIOS_CONSULTA) {
+  const dentro = gradeDoLocal(local, grade);
+  return grade.filter(h => !dentro.includes(h));
+}
+
 export function gradeDoLocal(local, grade = HORARIOS_CONSULTA) {
   const primeiro = local?.primeiro_horario_tarde;
   if (!/^\d{2}:\d{2}$/.test(primeiro ?? '')) return grade;
@@ -240,6 +246,9 @@ export function primeiroLivreAPartirDe(lista, preferido) {
  *   carregando / temData
  *
  *   escolherSozinho  true ao criar; false ao editar/remarcar (opção B)
+ *   foraDaRegra      horários que a regra do local esconderia (ex.: antes das
+ *                    14:30 na Wandenkolk): aparecem na lista com o aviso
+ *                    "(fora do horário do local)" e podem ser escolhidos
  *
  * Saída { opcoes: [{ valor, rotulo }], valor, placeholder, desabilitado, semHorario, precisaEscolher }:
  *   - `atual` fora da lista (fora da grade, ou ocupado depois de aumentar a
@@ -256,7 +265,7 @@ export function primeiroLivreAPartirDe(lista, preferido) {
  */
 export function opcoesHorario({
   livres = [], atual = null, hora = null, preferido = '14:00',
-  carregando = false, temData = true, escolherSozinho = true,
+  carregando = false, temData = true, escolherSozinho = true, foraDaRegra = [],
 }) {
   // Desabilitado → valor null: o salvar nunca grava o horário do ESTADO por
   // baixo de um select que não está mostrando nenhum horário.
@@ -272,7 +281,8 @@ export function opcoesHorario({
   }
   const opcoes = valores.map(v => ({
     valor: v,
-    rotulo: v === atual && !livres.includes(v) ? `${v} (atual)` : v,
+    rotulo: v === atual && !livres.includes(v) ? `${v} (atual)`
+      : foraDaRegra.includes(v) ? `${v} (fora do horário do local)` : v,
   }));
   const base = { opcoes, desabilitado: false, semHorario: false };
   if (valores.includes(hora)) return { ...base, valor: hora, placeholder: null, precisaEscolher: false };
@@ -281,7 +291,10 @@ export function opcoesHorario({
   // é combinada com a paciente, e trocar em silêncio gravaria uma que ninguém
   // combinou. Só a consulta nova escolhe sozinha (regra das 14:00).
   if (!escolherSozinho) return { ...base, valor: null, placeholder: 'Escolha o horário', precisaEscolher: true };
-  return { ...base, valor: primeiroLivreAPartirDe(valores, preferido), placeholder: null, precisaEscolher: false };
+  // Horário fora da regra do local (2026-12-22: só lembrete, não trava) nunca é
+  // o escolhido sozinho, se houver outro dentro da regra.
+  const dentro = valores.filter(v => !foraDaRegra.includes(v));
+  return { ...base, valor: primeiroLivreAPartirDe(dentro.length ? dentro : valores, preferido), placeholder: null, precisaEscolher: false };
 }
 
 function descreverBloqueio(bloqueio, data) {

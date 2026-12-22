@@ -251,6 +251,20 @@ t('antes', 'cancelada não ocupa', ocupaHorario({ ...wilma, status: 'cancelada' 
 t('antes', '14:00 aparece livre com a Wilma atendida cedo', hl({ data: '2026-12-21', duracaoMin: 30, consultas: [wilma], grade: ['13:30', '14:00', '14:30'] }), ['13:30', '14:00', '14:30']);
 t('antes', '14:00 continua ocupado sem a regra (encerrada depois)', hl({ data: '2026-12-21', duracaoMin: 30, consultas: [{ ...wilma, encerrada_em: '2026-12-21T17:25:00Z' }], grade: ['13:30', '14:00', '14:30'] }), ['13:30', '14:30']);
 
+// ─── regra do local só AVISA (2026-12-22) ────
+const { foraDaRegraDoLocal: fdr, opcoesHorario: oh2, gradeDoLocal: gdl } = M;
+const wk = { primeiro_horario_tarde: '14:30' };
+t('regra', 'fora da regra na Wandenkolk = 12:00 a 14:00', fdr(wk), ['12:00','12:30','13:00','13:30','14:00']);
+t('regra', 'sem regra: nada fora', fdr({}), []);
+t('regra', 'fora + dentro = grade inteira', [...gdl(wk), ...fdr(wk)].sort(), [...M.HORARIOS_CONSULTA ?? [...gdl({}) ]].sort());
+const o1 = oh2({ livres: ['11:30','14:00','14:30'], hora: '14:00', foraDaRegra: fdr(wk) });
+t('regra', '14:00 aparece com aviso', o1.opcoes.find(o => o.valor === '14:00').rotulo, '14:00 (fora do horário do local)');
+t('regra', '14:00 pode ser o valor escolhido', o1.valor, '14:00');
+const o2 = oh2({ livres: ['11:30','14:00','14:30'], hora: null, preferido: '14:00', foraDaRegra: fdr(wk) });
+t('regra', 'escolha sozinha pula o fora da regra', o2.valor, '14:30');
+const o3 = oh2({ livres: ['14:00'], hora: null, preferido: '14:00', foraDaRegra: fdr(wk) });
+t('regra', 'só tem fora da regra: oferece mesmo assim', o3.valor, '14:00');
+
 // ─── saída ───────────────────────────────────────────────────────────
 let grupoAtual = '';
 for (const c of casos) {

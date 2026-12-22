@@ -15,7 +15,7 @@ import { useNotasPendentes } from '../../lib/useNotasPendentes.js';
 import { linkConvite, mensagemConviteEncoded } from '../../lib/convite.js';
 import {
   verificarAgenda, textoImpedimentos, textoConfirmacao, bloqueioCobre, impedimentosQueTravam, avisosQueConfirmam,
-  carregarOcupacaoDoDia, horariosLivres, opcoesHorario, gradeDoLocal, localComRegra,
+  carregarOcupacaoDoDia, horariosLivres, opcoesHorario, gradeDoLocal, foraDaRegraDoLocal, localComRegra,
 } from '../../lib/agendaConflitos.js';
 import { tipoColor, tipoColorSoft, MODALIDADES_CONSULTA, modalidadeInfo, opcoesTipoConsulta, tipoSugerido, proximoTipoDoPacote, vagasLancadas, vagasUsadasDoPacote } from '../../lib/consultaVisual.js';
 import { modalidadeDaPaciente, localPadrao, localDoDia } from '../../lib/opcoesPaciente.js';
@@ -3526,10 +3526,14 @@ function ConsultaModal({ consulta, pacientes, locais, nutriId, pacienteInicialId
   // Local com regra própria (Wandenkolk: tarde só a partir das 14:30). Online
   // não tem local, mas o dia vale igual: fora do CTO a tarde também só começa
   // às 14:30 (pedido de 2026-11-24).
-  const grade = useMemo(
-    () => gradeDoLocal(modalidade === 'presencial' ? localComRegra((locais ?? []).find(l => l.id === localId), data) : localDoDia(locais, data)),
+  // A regra só AVISA (pedido de 2026-12-22): a lista traz a grade inteira, e o
+  // que a regra esconderia vem marcado "(fora do horário do local)".
+  const localDaRegra = useMemo(
+    () => (modalidade === 'presencial' ? localComRegra((locais ?? []).find(l => l.id === localId), data) : localDoDia(locais, data)),
     [modalidade, localId, locais, data],
   );
+  const grade = HORARIOS_CONSULTA;
+  const foraDaRegra = useMemo(() => foraDaRegraDoLocal(localDaRegra), [localDaRegra]);
   const livres = useMemo(() => {
     if (!data || carregandoHorarios) return [];
     if (ocupacao.falhou) return grade;
@@ -3550,6 +3554,7 @@ function ConsultaModal({ consulta, pacientes, locais, nutriId, pacienteInicialId
     preferido: isEdit ? initial.hora : (horaInicial ?? HORARIO_CONSULTA_PADRAO),
     carregando: carregandoHorarios,
     temData: !!data,
+    foraDaRegra,
     // Opção B (2026-10-06): ao editar/remarcar o horário não troca sozinho.
     escolherSozinho: !isEdit,
   });
@@ -3915,6 +3920,11 @@ function ConsultaModal({ consulta, pacientes, locais, nutriId, pacienteInicialId
                     {selectHorario.opcoes.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                   </>}
             </select>
+            {horaEfetiva && foraDaRegra.includes(horaEfetiva) && (
+              <div style={{ fontSize: 11, color: 'var(--gold-deep, #a08456)', marginTop: 4 }}>
+                Fora do horário do local ({localDaRegra?.primeiro_horario_tarde ? `a tarde começa às ${localDaRegra.primeiro_horario_tarde}` : 'regra do local'}). Pode salvar mesmo assim.
+              </div>
+            )}
           </div>
           <div>
             <label className="form-lbl" style={{ marginTop: 10 }}>Duração</label>
