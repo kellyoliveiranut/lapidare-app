@@ -364,7 +364,7 @@ export function impedimentosQueTravam(impedimentos, { isEdit, inicial, atual }) 
     if (i.tipo === 'bloqueio' || i.tipo === 'duracao') return true;
     // horario: regra de primeiro horário da tarde. Consulta antiga nessa janela
     // pode trocar de obs ou de local sem travar; só trava se o horário mudou.
-    if (i.tipo === 'conflito' || i.tipo === 'horario') return atual.status !== 'cancelada' && mudouHorario;
+    if (i.tipo === 'conflito') return atual.status !== 'cancelada' && mudouHorario;
     return mudouData;   // fds
   });
 }
@@ -379,7 +379,17 @@ export function impedimentosQueTravam(impedimentos, { isEdit, inicial, atual }) 
  */
 export function avisosQueConfirmam(avisos, { isEdit, inicial, atual }) {
   const mudouData = !isEdit || atual.data !== inicial.data;
-  return avisos.filter(a => a.tipo !== 'feriado' || mudouData);
+  // 'horario' (fora da regra do local) só pergunta quando o horário muda: editar
+  // só a obs de uma consulta antiga nessa janela não pede confirmação.
+  const mudouHorario = mudouData
+    || atual.hora !== inicial.hora
+    || Number(atual.duracao) !== Number(inicial.duracao)
+    || inicial.status === 'cancelada';
+  return avisos.filter(a => {
+    if (a.tipo === 'feriado') return mudouData;
+    if (a.tipo === 'horario') return atual.status !== 'cancelada' && mudouHorario;
+    return true;
+  });
 }
 
 /**
@@ -452,8 +462,10 @@ export async function verificarAgenda(supabase, {
       if (it.modalidade === 'presencial' && it.localId) local = locais.find(l => l.id === it.localId) ?? local;
       local = localComRegra(local, it.data);
       if (horaForaDaRegraDoLocal(local, it.hora)) {
-        impedimentos.push({ tipo: 'horario', texto:
-          `${formatarBR(it.data)}: às ${it.hora} não há atendimento. A primeira consulta da tarde é às ${local.primeiro_horario_tarde}.` });
+        // Só AVISA e pede confirmação (pedido de 2026-12-22): a nutri pode
+        // agendar fora do horário do local quando quiser.
+        avisos.push({ tipo: 'horario', texto:
+          `${formatarBR(it.data)}: às ${it.hora} é antes da primeira consulta da tarde do local (${local.primeiro_horario_tarde}).` });
       }
     }
   }

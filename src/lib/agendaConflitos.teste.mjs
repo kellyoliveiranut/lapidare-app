@@ -84,7 +84,7 @@ t('hhmm', 'null vira null',  hhmm(null), null);
 // ─── verificarAgenda (banco falso) ───────────────────────────────────
 // Devolve linhas fixas por tabela e IGNORA os filtros: testa a classificação,
 // não a query. O .neq('status','cancelada') fica sem cobertura aqui.
-const { verificarAgenda, impedimentosQueTravam } = M;
+const { verificarAgenda, impedimentosQueTravam, avisosQueConfirmam } = M;
 const { montarDataHoraISO } = await import('./utils.js');
 function bancoFalso({ consultas = [], bloqueios = [] } = {}) {
   const q = rows => {
@@ -131,11 +131,11 @@ const LOCS = [
 ];
 const SEG = '2026-10-05';   // segunda: CTO
 r = await va({}, [it('14:00')], { locais: LOCS });
-t('verificar', 'terça (fora do CTO) 14:00: TRAVA', tipos(r), ['horario']);
+t('verificar', 'terça (fora do CTO) 14:00: só AVISA (não trava)', [tipos(r), r.avisos.map(a => a.tipo)], [[], ['horario']]);
 r = await va({}, [it('14:30')], { locais: LOCS });
 t('verificar', 'terça 14:30: livre', tipos(r), []);
 r = await va({}, [it('12:00'), it('13:30')], { locais: LOCS });
-t('verificar', 'terça 12:00 e 13:30 também travam', tipos(r), ['horario', 'horario']);
+t('verificar', 'terça 12:00 e 13:30 também só avisam', [tipos(r), r.avisos.map(a => a.tipo)], [[], ['horario', 'horario']]);
 r = await va({}, [it('11:30'), it('15:00')], { locais: LOCS });
 t('verificar', 'terça 11:30 e 15:00: livres', tipos(r), []);
 r = await va({}, [it('14:00', 45, SEG)], { locais: LOCS });
@@ -143,22 +143,22 @@ t('verificar', 'segunda (CTO) 14:00: livre', tipos(r), []);
 r = await va({}, [it('14:00')]);
 t('verificar', 'sem locais na chamada: regra não se aplica (compatível)', tipos(r), []);
 r = await va({}, [{ ...it('14:00'), modalidade: 'online' }], { locais: LOCS });
-t('verificar', 'online na terça 14:00: TRAVA', tipos(r), ['horario']);
+t('verificar', 'online na terça 14:00: avisa', r.avisos.map(a => a.tipo), ['horario']);
 r = await va({}, [{ ...it('14:00'), modalidade: 'presencial', localId: 'ed' }], { locais: LOCS });
-t('verificar', 'presencial no Ed Village 14:00: TRAVA', tipos(r), ['horario']);
+t('verificar', 'presencial no Ed Village 14:00: avisa', r.avisos.map(a => a.tipo), ['horario']);
 r = await va({}, [{ ...it('14:00'), modalidade: 'presencial', localId: 'cto' }], { locais: LOCS });
 t('verificar', 'local CTO escolhido na mão numa terça: vale o do CTO', tipos(r), []);
 r = await va({}, [it('14:00'), it('14:00')], { locais: LOCS });
-t('verificar', 'mesma frase repetida aparece uma vez', tipos(r), ['horario']);
+t('verificar', 'mesma frase repetida aparece uma vez', r.avisos.filter(a => a.tipo === 'horario').length, 1);
 const ini = { data: DV, hora: '14:00', duracao: 45, status: 'agendada' };
-t('travam', 'horario: editar sem mudar o horário NÃO trava (consulta antiga)',
-  impedimentosQueTravam([{ tipo: 'horario', texto: 'x' }], { isEdit: true, inicial: ini, atual: { ...ini } }).length, 0);
-t('travam', 'horario: mudar a hora para 13:30 trava',
-  impedimentosQueTravam([{ tipo: 'horario', texto: 'x' }], { isEdit: true, inicial: ini, atual: { ...ini, hora: '13:30' } }).length, 1);
-t('travam', 'horario: criar nova trava',
-  impedimentosQueTravam([{ tipo: 'horario', texto: 'x' }], { isEdit: false, inicial: ini, atual: ini }).length, 1);
-t('travam', 'horario: salvar como cancelada não trava',
-  impedimentosQueTravam([{ tipo: 'horario', texto: 'x' }], { isEdit: false, inicial: ini, atual: { ...ini, status: 'cancelada' } }).length, 0);
+const av = [{ tipo: 'horario', texto: 'x' }];
+t('confirma', 'horario: criar pede confirmação', avisosQueConfirmam(av, { isEdit: false, inicial: ini, atual: ini }).length, 1);
+t('confirma', 'horario: editar sem mudar o horário não pergunta (consulta antiga)',
+  avisosQueConfirmam(av, { isEdit: true, inicial: ini, atual: { ...ini } }).length, 0);
+t('confirma', 'horario: mudar a hora para 13:30 pergunta',
+  avisosQueConfirmam(av, { isEdit: true, inicial: ini, atual: { ...ini, hora: '13:30' } }).length, 1);
+t('confirma', 'horario: salvar como cancelada não pergunta',
+  avisosQueConfirmam(av, { isEdit: false, inicial: ini, atual: { ...ini, status: 'cancelada' } }).length, 0);
 r = await va({}, [it('10:00', 45, SAB)]);
 t('verificar', 'sábado sem conflito: só fds', resumo(r), [['fds'], 0]);
 r = await va({}, [it('10:00')]);
@@ -197,7 +197,7 @@ t('travas', 'editar mudando a data para sábado trava',    tv(imp('fds'), true, 
 t('travas', 'duração inválida trava mesmo sem mudar nada', tv(imp('duracao'), true), ['duracao']);
 
 // ─── feriado vira aviso (pedido 7, 2026-10-08) ───────────────────────
-const { avisosQueConfirmam, textoConfirmacao } = M;
+const { textoConfirmacao } = M;
 const FERIADO = '2026-12-08';   // terça, Nossa Senhora da Conceição
 const CIRIO = '2026-10-11';     // domingo, Círio de Nazaré
 const tiposAviso = r => r.avisos.map(a => a.tipo);
