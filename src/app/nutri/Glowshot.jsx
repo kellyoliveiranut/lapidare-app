@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { importarSeguro } from '../../lib/importarSeguro.js';
 import { avisar as avisarJanela } from '../../lib/dialogos.js';
 import { CARIMBO_ASSINATURA } from '../../data/carimboAssinatura.js';
+import PrescricaoManual from './_PrescricaoManual.jsx';
 
 /* ============================================================
    PRESCRIÇÃO GLOWSHOT (menu da nutri)
@@ -10,6 +11,7 @@ import { CARIMBO_ASSINATURA } from '../../data/carimboAssinatura.js';
    paciente no Essentia. A posologia (1 flaconete por dia nos shots; Cistub 200 mg 1 vez ao dia) foi dada pela
    Kelly; composição e demais textos não existem aqui de propósito.
    O gerador do PDF é o mesmo das prescrições da Suplementação.
+   Abaixo, a prescrição MANUAL (itens escritos à mão) com o mesmo carimbo e assinatura.
    ============================================================ */
 
 export default function Glowshot() {
@@ -86,6 +88,21 @@ export default function Glowshot() {
           <button className="btn" onClick={gerar} disabled={gerando || !nome.trim()}>
             <i className="ti ti-file-text" aria-hidden="true" /> {gerando ? 'Gerando…' : 'Gerar PDF'}
           </button>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-header">
+          <div>
+            <div className="card-title">Prescrição manual</div>
+            <div className="card-sub">Escreva os itens e a posologia você mesma. Sai com nome completo, carimbo e assinatura.</div>
+          </div>
+        </div>
+        <div className="card-body">
+          <PrescricaoManual gerarPDF={async (dados) => {
+            const m = await importarSeguro(() => import('./_Suplementacao.jsx'));
+            await m.gerarPDFPrescricao({ ...dados, carimbo: CARIMBO_ASSINATURA });
+          }} />
         </div>
       </div>
     </div>

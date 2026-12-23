@@ -5,6 +5,7 @@ import { dataBR, normalizarTelefone, normalizarBusca, dataLocalISO } from '../..
 import { criarDocumento, cabecalho, cardPaciente, rodape, nomeArquivoPdf,
   M, W, TOPO, BRONZE, SEPIA, LINHA, LINHA2 } from '../../lib/pdfBase.js';
 import { gravar } from '../../lib/gravar.js';
+import PrescricaoManual from './_PrescricaoManual.jsx';
 
 import { confirmar as confirmarJanela, avisar as avisarJanela } from '../../lib/dialogos.js';
 const HOJE_ISO = () => dataLocalISO();
@@ -103,6 +104,7 @@ export default function Suplementacao({ pacienteId, nutriId, pacienteNome }) {
   const [adicionarOpen, setAdicionarOpen] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);   // chunk do jsPDF baixando
   const [modoPdfOpen, setModoPdfOpen] = useState(false); // escolha do recorte do PDF
+  const [manualOpen, setManualOpen] = useState(false);   // prescrição manual (itens escritos à mão)
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -366,9 +368,14 @@ export default function Suplementacao({ pacienteId, nutriId, pacienteNome }) {
             <div className="card-title">Suplementação de {pacienteNome?.split(' ')[0] ?? 'paciente'}</div>
             <div className="card-sub">Lista pra ela checar todo dia + PDF da prescrição</div>
           </div>
-          <button className="btn" onClick={() => setAdicionarOpen(true)}>
-            <i className="ti ti-plus" aria-hidden="true"></i> Adicionar suplemento
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn-outline" onClick={() => setManualOpen(true)}>
+              <i className="ti ti-pencil" aria-hidden="true"></i> Prescrição manual
+            </button>
+            <button className="btn" onClick={() => setAdicionarOpen(true)}>
+              <i className="ti ti-plus" aria-hidden="true"></i> Adicionar suplemento
+            </button>
+          </div>
         </div>
 
         <div className="card-body">
@@ -553,6 +560,31 @@ export default function Suplementacao({ pacienteId, nutriId, pacienteNome }) {
           lojas={lojas}
           onClose={() => setEnviarLojaOpen(false)}
         />
+      )}
+
+      {manualOpen && (
+        <div onClick={() => setManualOpen(false)} style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex',
+          alignItems: 'flex-start', justifyContent: 'center', zIndex: 110, padding: 16, overflowY: 'auto',
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            background: 'var(--white)', borderRadius: 12, maxWidth: 520, width: '100%', padding: 20, margin: 'auto',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <div style={{ fontSize: 16, fontWeight: 500 }}>Prescrição manual</div>
+              <button onClick={() => setManualOpen(false)} aria-label="Fechar" style={{
+                background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text3)', padding: 4,
+              }}>
+                <i className="ti ti-x" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 14 }}>
+              Escreva os itens e a posologia. Não altera a lista de suplementos da paciente.
+            </div>
+            <PrescricaoManual pacienteNome={pacienteNome ?? ''} contato={contato}
+              gerarPDF={(dados) => gerarPDFPrescricao(dados)} onGerado={() => setManualOpen(false)} />
+          </div>
+        </div>
       )}
 
       {modoPdfOpen && (

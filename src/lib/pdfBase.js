@@ -202,14 +202,21 @@ export function cabecalho(p, y, { sobrancelha, titulo, tamanhoTitulo, dataEmissa
  * Card branco com nome e contato da paciente. Devolve o novo y.
  *
  * Colunas fixas: o CSS usava flex com gap, então a coluna do contato começava
- * onde o nome terminasse. Fixo fica igual entre pacientes; em compensação um
- * nome muito longo é cortado na largura da coluna em vez de invadir o vizinho.
+ * onde o nome terminasse. Fixo fica igual entre pacientes; um nome longo quebra
+ * em até 3 linhas dentro da coluna (o card cresce) em vez de invadir o vizinho.
  */
 export function cardPaciente(p, y, { pacienteNome, contato }) {
   const { doc, escrever } = p;
-  const H_CARD = 52;
   const COL1_W = 215;
   const COL2 = M + 15 + 230;
+  const LH_NOME_CARD = 12.6;
+  // Nome COMPLETO da paciente: se não couber numa linha da coluna, quebra (até 3
+  // linhas) e o card cresce — antes só a primeira linha era desenhada e o sobrenome
+  // sumia do documento.
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  const linhasNome = doc.splitTextToSize(String(pacienteNome ?? '—'), COL1_W).slice(0, 3);
+  const H_CARD = 52 + (linhasNome.length - 1) * LH_NOME_CARD;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(...LINHA);
   doc.setLineWidth(0.375);
@@ -218,7 +225,7 @@ export function cardPaciente(p, y, { pacienteNome, contato }) {
     { estilo: 'bold', tamanho: 6.4, cor: BRONZE, charSpace: 1.02 });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
-  escrever(doc.splitTextToSize(String(pacienteNome ?? '—'), COL1_W)[0], M + 15, y + 36);
+  linhasNome.forEach((linha, k) => escrever(linha, M + 15, y + 36 + k * LH_NOME_CARD));
   escrever('Contato'.toUpperCase(), COL2, y + 20,
     { estilo: 'bold', tamanho: 6.4, cor: BRONZE, charSpace: 1.02 });
   escrever(contato?.telefone || '—', COL2, y + 36);
