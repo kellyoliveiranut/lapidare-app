@@ -8,7 +8,8 @@ import DateInput from '../../components/DateInput.jsx';
 import NovaPacienteRapida from './_NovaPacienteRapida.jsx';
 import NotasDaSemana from './_NotasDaSemana.jsx';
 import CobrancasDoDia from './_CobrancasDoDia.jsx';
-import { modeloSalvo } from '../../lib/modelosMensagem.js';
+import { modeloSalvo, modeloDe, preencherModelo } from '../../lib/modelosMensagem.js';
+import { templateLembrete } from '../../lib/mensagemConfirmacao.js';
 import { proximaADefinirPorPaciente } from '../../lib/aDefinir.js';
 import { TIPOS_RENOVACAO, ehTipoRenovacao, numeroDaRenovacao } from '../../lib/renovacao.js';
 import { mensagemRemarcacao } from '../../lib/mensagemRemarcacao.js';
@@ -114,39 +115,7 @@ function periodoDoDia(iso) {
   return h < 12 ? PERIODO_MANHA : PERIODO_TARDE;
 }
 
-// Textos dos lembretes — edite aqui para mudar a mensagem em todos os envios.
-// "a assistente da Dra. Kelly" é fixo de propósito: quem assina é a assistente,
-// não o perfil logado.
-// Consulta no mesmo dia do envio diz "hoje" (sem dia da semana nem data).
-function quandoLembrete({ diaSemana, data, hoje }) {
-  return hoje ? 'hoje' : `${diaSemana}, ${data}`;
-}
-
-function templateLembretePresencial({ nome, diaSemana, data, hoje, hora, endereco, aviso, confirmada }) {
-  return `Oi ${nome}! Aqui é a assistente da Dra. Kelly. Você tem consulta ${confirmada ? 'confirmada' : 'marcada'} para ${quandoLembrete({ diaSemana, data, hoje })}, às ${hora}.
-
-Só lembrando: como faremos avaliação física, pedimos que venha com roupas leves ou de exercício — assim a Dra. consegue fazer a avaliação com mais precisão.
-${endereco ? `\nEndereço: ${endereco}\n` : ''}${aviso ? `\n${aviso}\n` : ''}
-${confirmada ? 'Sua presença já está confirmada, não precisa responder.' : 'Pode confirmar sua presença?'} Até breve!`;
-}
-
-function templateLembreteOnline({ nome, diaSemana, data, hoje, hora, confirmada }) {
-  return `Oi ${nome}! Aqui é a assistente da Dra. Kelly. Você tem consulta ${confirmada ? 'confirmada' : 'marcada'} para ${quandoLembrete({ diaSemana, data, hoje })}, às ${hora}.
-
-A consulta será ONLINE: a Dra. irá lhe ligar no horário agendado. Fique com o celular por perto, em um local tranquilo e com boa internet.
-
-Qualquer imprevisto, me avise por aqui.
-
-Até breve!`;
-}
-
-// Só 'presencial' leva o texto com endereço; qualquer outro valor cai no
-// online, mesmo default do banco e de modalidadeDaPaciente().
-function templateLembrete({ modalidade, endereco, aviso, ...resto }) {
-  return modalidade === 'presencial'
-    ? templateLembretePresencial({ ...resto, endereco, aviso })
-    : templateLembreteOnline(resto);
-}
+// Textos dos lembretes: lib/mensagemConfirmacao.js (abertura e fecho editáveis em Personalização).
 
 // Janela do painel de lembretes. Era 12h→26h a partir do carregamento da tela:
 // uma faixa tão estreita que o painel ficava vazio quase toda semana, sem nada
@@ -2006,6 +1975,8 @@ function PainelLembretes({ lembretes, confirmadas = 0, semConfirmacao = 0, locai
           });
 
           const msgTexto = templateLembrete({
+            abertura: preencherModelo(modeloDe(perfilMensagens?.mensagens_modelos, 'confirmacao_abertura'), { nome: pacNome.split(' ')[0] }),
+            fecho: modeloDe(perfilMensagens?.mensagens_modelos, 'confirmacao_fecho'),
             modalidade: l.modalidade,
             nome: pacNome.split(' ')[0],
             data: dataFormatada,

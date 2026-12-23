@@ -65,6 +65,7 @@ import { convitePendenteVencido } from '../../lib/convite.js';
 import PlanoView from '../../components/PlanoView.jsx';
 import { conferirNovas } from '../../lib/evolucaoAvaliacoes.js';
 import { contarFaltas } from '../../lib/faltas.js';
+import { nomeCompleto } from '../../lib/prescricaoManual.js';
 import { StatusContrato, MenuSenha, ModalExcluir, ModalArquivar, ModalMigrarEssentia, ModalCriarContrato, ModalEditarDados, normalizarTelefone } from './_PerfilModais.jsx';
 
 export default function PacientePerfil() {
@@ -695,6 +696,14 @@ export default function PacientePerfil() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
             <div className="page-title" style={{ margin: 0 }}>{paciente.nome}</div>
+            {!nomeCompleto(paciente.nome) && (
+              <span title="Receitas e prescrições saem com o nome do cadastro. Use Editar dados para completar." style={{
+                fontSize: 11, color: 'var(--gold-deep, #8a6d3b)', background: 'var(--amber-bg, #fdf8ee)',
+                border: '0.5px solid var(--amber, #c9a96e)', borderRadius: 999, padding: '2px 8px',
+              }}>
+                <i className="ti ti-alert-circle" aria-hidden="true" /> Nome incompleto: complete o sobrenome
+              </span>
+            )}
             {paciente.user_id ? (
               <span title="A paciente já criou o acesso e usa o app" style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4,

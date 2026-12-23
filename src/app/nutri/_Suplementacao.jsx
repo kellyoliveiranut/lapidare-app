@@ -224,6 +224,11 @@ export default function Suplementacao({ pacienteId, nutriId, pacienteNome }) {
   }
 
   async function salvarVarios(items) {
+    // Itens da Biblioteca cadastrados pelo rótulo e ainda sem a revisão da Kelly.
+    const pendentes = items.filter(i => i.revisao_pendente).map(i => i.nome);
+    if (pendentes.length > 0 && !(await confirmarJanela(
+      `Ainda aguardam a revisão da Kelly: ${pendentes.join(', ')}. Adicionar à paciente mesmo assim?`,
+      { confirmarRotulo: 'Adicionar mesmo assim', cancelarRotulo: 'Voltar' }))) return;
     setBusy(true);
     try {
       const base = suplementos?.length ?? 0;
@@ -741,6 +746,7 @@ function ModalAdicionarSuplemento({ favoritos, onClose, onSalvarBiblioteca, onSa
           data_inicio: dataLocalISO(),
           manipulado: nomeEhShot(fav.titulo),   // shots são fórmulas manipuladas
           favorito_id: fav.id,
+          revisao_pendente: !!fav.revisao_pendente,
         },
       };
     });
@@ -918,6 +924,11 @@ function ModalAdicionarSuplemento({ favoritos, onClose, onSalvarBiblioteca, onSa
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 500 }}>{fav.titulo}</div>
+                          {fav.revisao_pendente && (
+                            <div style={{ fontSize: 10.5, color: 'var(--gold-deep, #8a6d3b)', marginTop: 2 }}>
+                              <i className="ti ti-alert-circle" aria-hidden="true" /> Aguardando revisão da Kelly
+                            </div>
+                          )}
                           {fav.descricao && (
                             <div style={{ fontSize: 11, color: 'var(--text3)' }}>{fav.descricao}</div>
                           )}
@@ -1009,6 +1020,11 @@ function ModalAdicionarSuplemento({ favoritos, onClose, onSalvarBiblioteca, onSa
                         )}
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.3 }}>{fav.titulo}</div>
+                      {fav.revisao_pendente && (
+                            <div style={{ fontSize: 10.5, color: 'var(--gold-deep, #8a6d3b)', marginTop: 2 }}>
+                              <i className="ti ti-alert-circle" aria-hidden="true" /> Aguardando revisão da Kelly
+                            </div>
+                          )}
                       {fav.descricao && (
                         <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>{fav.descricao}</div>
                       )}

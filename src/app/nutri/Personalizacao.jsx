@@ -377,10 +377,12 @@ export default function Personalizacao() {
             {Object.keys(MODELOS_PADRAO).map(k => (
               <div key={k} style={{ marginBottom: 14 }}>
                 <label className="form-lbl">{ROTULOS_MODELOS[k].titulo}</label>
-                <textarea rows={4} value={form.modelos[k]}
+                <textarea rows={k.startsWith('confirmacao_') ? 2 : 4} value={form.modelos[k]}
                   onChange={e => setForm(f => ({ ...f, modelos: { ...f.modelos, [k]: e.target.value } }))} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, color: 'var(--text3)' }}>Marcadores: {ROTULOS_MODELOS[k].marcadores}</span>
+                  {ROTULOS_MODELOS[k].marcadores && (
+                    <span style={{ fontSize: 11, color: 'var(--text3)' }}>Marcadores: {ROTULOS_MODELOS[k].marcadores}</span>
+                  )}
                   {form.modelos[k] !== MODELOS_PADRAO[k] && (
                     <button type="button" className="btn-outline" style={{ fontSize: 11 }}
                       onClick={() => setForm(f => ({ ...f, modelos: { ...f.modelos, [k]: MODELOS_PADRAO[k] } }))}>
