@@ -6,6 +6,8 @@ import { cobrancasDoDia, ROTULO_MOTIVO } from '../../lib/cobrancasDoDia.js';
 import { mensagemCobranca } from '../../lib/mensagemCobranca.js';
 import { modeloSalvo } from '../../lib/modelosMensagem.js';
 import { useSession } from '../../lib/session.jsx';
+import { gravar } from '../../lib/gravar.js';
+import { aplicarCobradaNaObs, cobradaHoje } from '../../lib/cobrancaFeita.js';
 
 /* ============================================================
    COBRANÇAS DO DIA (cartão na Agenda da secretária)
@@ -35,8 +37,22 @@ export default function CobrancasDoDia({ nutriId }) {
     return () => { ativo = false; };
   }, [nutriId, hoje]);
 
-  const lista = useMemo(() => cobrancasDoDia(parcelas, hoje), [parcelas, hoje]);
+  // Quem ainda não foi cobrada hoje vem primeiro; "cobrada hoje" é só uma anotação na parcela.
+  const lista = useMemo(() => {
+    const l = cobrancasDoDia(parcelas, hoje);
+    return [...l.filter(p => !cobradaHoje(p.obs, hoje)), ...l.filter(p => cobradaHoje(p.obs, hoje))];
+  }, [parcelas, hoje]);
+  const [erro, setErro] = useState(null);
   if (lista.length === 0) return null;
+  const feitas = lista.filter(p => cobradaHoje(p.obs, hoje)).length;
+
+  async function marcar(p, feita) {
+    setErro(null);
+    const obs = aplicarCobradaNaObs(p.obs, feita ? hoje : '') || null;
+    const r = await gravar(supabase.from('parcelas').update({ obs }).eq('id', p.id), { rotulo: 'anotar a cobrança' });
+    if (!r.ok) { setErro(r.msg); return; }
+    setParcelas(prev => prev.map(x => (x.id === p.id ? { ...x, obs } : x)));
+  }
 
   const total = lista.reduce((s, p) => s + Number(p.valor || 0), 0);
 
@@ -50,12 +66,16 @@ export default function CobrancasDoDia({ nutriId }) {
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-deep, #8a6d3b)' }}>
           {lista.length} cobrança{lista.length === 1 ? '' : 's'} para hoje
         </span>
-        <span style={{ fontSize: 11, color: 'var(--text3)' }}>{brl(total)} em aberto</span>
+        <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+          {brl(total)} em aberto{feitas > 0 ? ` · ${feitas} já cobrada${feitas === 1 ? '' : 's'} hoje` : ''}
+        </span>
         <i className={`ti ti-chevron-${aberto ? 'up' : 'down'}`} style={{ marginLeft: 'auto' }} aria-hidden="true" />
       </button>
       {aberto && (
         <div style={{ marginTop: 8 }}>
+          {erro && <div style={{ fontSize: 12, color: 'var(--red)', marginBottom: 6 }}>{erro}</div>}
           {lista.map(p => {
+            const feita = cobradaHoje(p.obs, hoje);
             const pac = p.venda?.paciente;
             const nome = pac?.nome ?? 'Paciente';
             const texto = encodeURIComponent(mensagemCobranca({
@@ -67,7 +87,7 @@ export default function CobrancasDoDia({ nutriId }) {
             return (
               <div key={p.id} style={{
                 display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-                padding: '8px 0', borderTop: '0.5px solid var(--border)',
+                padding: '8px 0', borderTop: '0.5px solid var(--border)', opacity: feita ? 0.6 : 1,
               }}>
                 <div style={{ flex: 1, minWidth: 180 }}>
                   <div style={{ fontSize: 13, fontWeight: 600 }}>{nome}</div>
@@ -85,6 +105,17 @@ export default function CobrancasDoDia({ nutriId }) {
                   </a>
                 ) : (
                   <span style={{ fontSize: 11.5, color: 'var(--red)' }}>Sem telefone válido</span>
+                )}
+                {feita ? (
+                  <button className="btn-outline" style={{ fontSize: 12 }} title="Tirar a anotação de cobrada hoje"
+                    onClick={() => marcar(p, false)}>
+                    <i className="ti ti-check" aria-hidden="true" /> Cobrada hoje · desfazer
+                  </button>
+                ) : (
+                  <button className="btn-outline" style={{ fontSize: 12 }} title="Anota na parcela que ela já foi cobrada hoje (não envia nada)"
+                    onClick={() => marcar(p, true)}>
+                    <i className="ti ti-check" aria-hidden="true" /> Já cobrei
+                  </button>
                 )}
                 <button className="btn-outline" style={{ fontSize: 12 }} title="Abrir a venda no Financeiro (marcar pago ou combinar nova data)"
                   onClick={() => navigate('/nutri/financeiro')}>

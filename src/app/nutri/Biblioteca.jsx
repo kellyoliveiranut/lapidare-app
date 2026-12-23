@@ -64,6 +64,25 @@ export default function Biblioteca() {
     window.open(data.publicUrl, '_blank', 'noopener');
   }
 
+  // Item cadastrado a partir do rótulo, ainda sem a revisão clínica da Kelly: pede
+  // confirmação antes de abrir a atribuição a pacientes.
+  async function abrirAtribuir(it) {
+    if (it.revisao_pendente) {
+      const ok = await confirmarJanela(
+        `"${it.titulo}" foi cadastrado a partir do rótulo e ainda aguarda a revisão da Kelly. Atribuir a uma paciente mesmo assim?`,
+        { confirmarRotulo: 'Atribuir mesmo assim', cancelarRotulo: 'Voltar' });
+      if (!ok) return;
+    }
+    setAtribuirItem(it);
+  }
+
+  async function marcarRevisado(it) {
+    const r = await gravar(supabase.from('ebooks').update({ revisao_pendente: false }).eq('id', it.id),
+      { rotulo: 'marcar o item como revisado' });
+    if (!r.ok) { avisarJanela(r.msg); return; }
+    carregar();
+  }
+
   async function excluirItem(it) {
     const nPac = atribuicoes[it.id]?.length ?? 0;
     const aviso = nPac > 0
@@ -217,6 +236,21 @@ export default function Biblioteca() {
                   </div>
                 </div>
 
+                {it.revisao_pendente && (
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 10px',
+                    borderRadius: 8, background: 'var(--amber-bg, #fdf8ee)', border: '0.5px solid var(--amber, #c9a96e)',
+                  }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--gold-deep, #8a6d3b)', fontWeight: 500 }}>
+                      <i className="ti ti-alert-circle" aria-hidden="true" /> Aguardando revisão da Kelly (cadastrado pelo rótulo)
+                    </span>
+                    <button type="button" className="btn-outline" style={{ fontSize: 11, marginLeft: 'auto' }}
+                      onClick={() => marcarRevisado(it)}>
+                      <i className="ti ti-check" aria-hidden="true" /> Marcar revisado
+                    </button>
+                  </div>
+                )}
+
                 {/* Pacientes com acesso */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
                   {pacs.length === 0 ? (
@@ -269,7 +303,7 @@ export default function Biblioteca() {
                       <i className="ti ti-eye" aria-hidden="true"></i> Abrir
                     </button>
                   )}
-                  <button className="btn" style={{ flex: 1, justifyContent: 'center', fontSize: 12 }} onClick={() => setAtribuirItem(it)}>
+                  <button className="btn" style={{ flex: 1, justifyContent: 'center', fontSize: 12 }} onClick={() => abrirAtribuir(it)}>
                     <i className="ti ti-users" aria-hidden="true"></i> Pacientes
                   </button>
                   <button onClick={() => setEditarItem(it)} title="Editar" style={{

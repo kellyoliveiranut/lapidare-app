@@ -1,0 +1,18 @@
+import { textoCobrada as tc, extrairCobrada as ex, aplicarCobradaNaObs as ap, cobradaHoje as ch } from './cobrancaFeita.js';
+import { aplicarPromessaNaObs, extrairPromessa } from './promessaPagamento.js';
+let ok = 0, bad = 0;
+const t = (n, a, b) => { const x = JSON.stringify(a) === JSON.stringify(b); x ? ok++ : bad++; console.log((x ? '  PASS  ' : '  FALHA  ') + n + (x ? '' : `  (esperado ${JSON.stringify(b)}, obteve ${JSON.stringify(a)})`)); };
+t('texto', tc('2026-12-23'), 'Cobrada em 23/12/2026');
+t('extrai', ex('Promessa de pagamento em 28/12/2026 · Cobrada em 23/12/2026'), '2026-12-23');
+t('sem registro', ex('qualquer coisa'), null);
+t('aplica em obs vazia', ap('', '2026-12-23'), 'Cobrada em 23/12/2026');
+t('mantém o resto', ap('Combinado por voz', '2026-12-23'), 'Combinado por voz · Cobrada em 23/12/2026');
+t('troca a data', ap('Cobrada em 20/12/2026', '2026-12-23'), 'Cobrada em 23/12/2026');
+t('desfazer', ap('Combinado por voz · Cobrada em 23/12/2026', ''), 'Combinado por voz');
+t('hoje sim', ch('Cobrada em 23/12/2026', '2026-12-23'), true);
+t('hoje não', ch('Cobrada em 22/12/2026', '2026-12-23'), false);
+const comProm = ap(aplicarPromessaNaObs('', '2026-12-28'), '2026-12-23');
+t('convive com a promessa', extrairPromessa(comProm), '2026-12-28');
+t('promessa trocada mantém cobrança', ex(aplicarPromessaNaObs(comProm, '2026-12-30')), '2026-12-23');
+console.log(`${ok} passaram, ${bad} falharam, ${ok + bad} no total`);
+process.exit(bad ? 1 : 0);

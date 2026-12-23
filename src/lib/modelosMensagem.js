@@ -16,12 +16,18 @@ export const MODELOS_PADRAO = {
   cobranca: 'Olá, {nome}! Aqui é da equipe da Dra. Kelly Oliveira. '
     + 'Passando para lembrar da parcela de {valor} com vencimento em {vencimento}. '
     + 'Se já pagou, pode desconsiderar. Qualquer dúvida, é só responder aqui. Obrigada!',
+  // Lembrete/confirmação de consulta: só a abertura e o fecho. O meio (data, hora,
+  // orientações, endereço) é automático — ver lib/mensagemConfirmacao.js.
+  confirmacao_abertura: 'Oi {nome}! Aqui é a assistente da Dra. Kelly.',
+  confirmacao_fecho: 'Até breve!',
 };
 
 export const ROTULOS_MODELOS = {
   remarcacao: { titulo: 'Remarcação de consulta', marcadores: '{nome} {consulta}' },
   cancelamento: { titulo: 'Cancelamento de consulta', marcadores: '{nome} {consulta}' },
   cobranca: { titulo: 'Cobrança de parcela', marcadores: '{nome} {valor} {vencimento}' },
+  confirmacao_abertura: { titulo: 'Confirmação de consulta: abertura (o resto — data, hora, orientações e endereço — é automático)', marcadores: '{nome}' },
+  confirmacao_fecho: { titulo: 'Confirmação de consulta: fecho', marcadores: '' },
 };
 
 /** Troca {marcador} pelo valor; arruma "Olá, !" quando falta o nome. */
