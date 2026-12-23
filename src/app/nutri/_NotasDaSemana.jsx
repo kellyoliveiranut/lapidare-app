@@ -72,7 +72,7 @@ export default function NotasDaSemana({ notas }) {
         }}>
           <i className="ti ti-file-invoice" style={{ fontSize: 16, color: 'var(--gold-deep, #a08456)' }} aria-hidden="true" />
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold-deep, #8a6d3b)' }}>
-            {total} nota{total === 1 ? '' : 's'} fiscal{total === 1 ? '' : 'is'} a emitir
+            {total} nota{total === 1 ? '' : 's'} {total === 1 ? 'fiscal' : 'fiscais'} a emitir
           </span>
           <span style={{ fontSize: 11, color: 'var(--text3)' }}>últimos {DIAS} dias</span>
           <i className={`ti ti-chevron-${aberto ? 'up' : 'down'}`} style={{ marginLeft: 'auto' }} aria-hidden="true" />
