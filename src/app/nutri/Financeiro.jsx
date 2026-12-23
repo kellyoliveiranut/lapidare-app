@@ -41,11 +41,13 @@ export default function Financeiro() {
 
   async function carregar() {
     if (!user) return;
+    const colsVenda = 'id, paciente_id, servico_id, servico, valor_total, forma_pgto, data_venda, obs, nf_emitida, paciente:pacientes(id, nome)';
+    const buscarVendas = (cols) => supabase.from('vendas').select(cols)
+      .eq('nutri_id', user.id).order('data_venda', { ascending: false });
     const [vRes, pRes, pacRes, sRes] = await Promise.all([
-      supabase.from('vendas')
-        .select('id, paciente_id, servico_id, servico, valor_total, forma_pgto, data_venda, obs, nf_emitida, paciente:pacientes(id, nome)')
-        .eq('nutri_id', user.id)
-        .order('data_venda', { ascending: false }),
+      // nf_enviada_em vem da migration 2026-12-23; sem ela, repete sem a coluna
+      // (as vendas continuam aparecendo, só sem o "enviada à contabilidade").
+      buscarVendas(colsVenda + ', nf_enviada_em').then(r => (r.error ? buscarVendas(colsVenda) : r)),
       supabase.from('parcelas')
         .select('*')
         .eq('nutri_id', user.id)

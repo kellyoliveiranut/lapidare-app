@@ -11,29 +11,20 @@
  * encodeURIComponent no resultado.
  */
 
-// Rodapé de instalação do PWA — idêntico em todos os casos.
-const RODAPE_INSTALACAO = `Pra instalar o app no seu celular:
-
-No iPhone (precisa ser pelo Safari):
-1. Abra o link do aplicativo (o do passo 2) no Safari. Se ele abrir dentro do WhatsApp, toque nos três pontinhos ou no ícone de compartilhar e escolha "Abrir no Safari".
-2. Toque no botão de compartilhar (o quadradinho com a seta para cima, na barra de baixo).
-3. Role para baixo e toque em "Adicionar à Tela de Início".
-4. Toque em "Adicionar". Depois, abra o app pelo ícone que apareceu na tela.
-
-No Android:
-1. Abra o link do aplicativo (o do passo 2) no Chrome. Se ele abrir dentro do WhatsApp, toque nos três pontinhos e escolha "Abrir no Chrome".
-2. Toque no menu (os três pontinhos no canto superior direito).
-3. Toque em "Instalar app" (ou "Adicionar à tela inicial").
-4. Confirme. Depois, abra o app pelo ícone que apareceu na tela.
-
-Instalar assim deixa o app na sua tela como qualquer outro aplicativo — e é o que permite receber os avisos e lembretes direto no celular.`;
+// Dica curta de instalação do PWA (era um passo a passo de ~15 linhas: as pacientes
+// não chegavam ao fim e não entendiam o acesso; pedido de 2026-12-23). Mantém os
+// mesmos gestos do texto antigo, em uma linha por aparelho.
+const DICA_INSTALACAO = `Dica: instale o app na tela do celular para receber os avisos.
+iPhone (Safari): botão compartilhar > "Adicionar à Tela de Início".
+Android (Chrome): menu ⋮ > "Instalar app".`;
 
 /**
  * Monta a mensagem completa de acesso ao app.
  *
- * Ordem final: abertura, separador ---, rodapé de instalação. (A orientação de
- * uso diário foi retirada a pedido da Kelly; `objetivo` segue no parâmetro por
- * compatibilidade com quem chama.)
+ * Texto curto (2026-12-23): 1) criar a senha, 2) entrar sempre, dica de
+ * instalação em duas linhas, convite a responder se houver dúvida. (A orientação
+ * de uso diário já tinha saído a pedido da Kelly; `objetivo` segue no parâmetro
+ * por compatibilidade com quem chama.)
  *
  * @param primeiroNome  primeiro nome da paciente
  * @param objetivo      pacientes.objetivo (ou pacientes_pendentes.objetivo).
@@ -51,20 +42,17 @@ export function mensagemAcesso({ primeiroNome, objetivo, link, temConta = false 
     try { linkApp = new URL(link).origin + '/login'; } catch { linkApp = ''; }
   }
 
-  const abertura = temConta
-    ? `Olá, ${primeiroNome}! Para entrar no app do Essentia, acesse: ${link ?? ''}\n\n` +
-      `Use o seu e-mail e a senha que você criou. Se esquecer a senha, toque em "Esqueci minha senha".`
-    : `Olá, ${primeiroNome}! Aqui é a Equipe da Dra. Kelly Oliveira. Preparei o seu espaço no app do Essentia, onde você vai acompanhar seu plano alimentar e seu cuidado de pertinho.\n\n` +
-      `1) Criar o seu acesso (só na primeira vez)\n` +
-      `Toque neste link e escolha a sua senha:\n${link ?? ''}\n` +
-      `Atenção: este link serve apenas para criar o acesso.\n\n` +
-      `2) Entrar no app (sempre que quiser)\n` +
-      `Depois de criar a senha, entre pelo link do aplicativo:\n${linkApp}\n` +
-      `Use o seu e-mail e a senha que você escolheu. Salve este link, ou instale o app na tela do celular (passo a passo abaixo).\n\n` +
-      `Qualquer dúvida, é só me chamar por aqui.`;
-
-  const rodape = temConta ? RODAPE_INSTALACAO.split(' (o do passo 2)').join('') : RODAPE_INSTALACAO;
-  return `${abertura}\n\n---\n\n${rodape}`;
+  if (temConta) {
+    return `Olá, ${primeiroNome}! Para entrar no app do Essentia, toque aqui:\n${link ?? ''}\n\n` +
+      `Use o seu e-mail e a sua senha. Esqueceu a senha? Toque em "Esqueci minha senha".\n\n` +
+      `${DICA_INSTALACAO}`;
+  }
+  return `Olá, ${primeiroNome}! Aqui é a equipe da Dra. Kelly Oliveira. Seu acesso ao app do Essentia está pronto.\n\n` +
+    `1) Crie sua senha (só na primeira vez). Toque aqui:\n${link ?? ''}\n\n` +
+    `2) Depois, para entrar sempre, use este link:\n${linkApp}\n` +
+    `Seu e-mail e a senha que você criou.\n\n` +
+    `${DICA_INSTALACAO}\n\n` +
+    `Ficou com dúvida? É só responder aqui.`;
 }
 
 /**
@@ -77,7 +65,7 @@ export function mensagemAcesso({ primeiroNome, objetivo, link, temConta = false 
  * esta ela não criou — e se manda usar "Esqueci minha senha", que cai
  * exatamente no e-mail que não chega. Errado nos dois pontos.
  *
- * Sem RODAPE_INSTALACAO e sem orientacaoDeUso DE PROPÓSITO: quem recebe isto já
+ * Sem DICA_INSTALACAO e sem orientacaoDeUso DE PROPÓSITO: quem recebe isto já
  * usa o app, e a senha não pode se perder no meio de um texto longo de duas
  * telas. É a única mensagem deste arquivo que carrega uma credencial.
  *
@@ -112,13 +100,11 @@ export function mensagemSenhaDefinida({ primeiroNome, link, senha, emailLogin, s
 export function mensagemConviteCuidador({ primeiroNome, pacientePrimeiroNome, link }) {
   let linkApp = '';
   try { linkApp = new URL(link).origin + '/login'; } catch { linkApp = ''; }
-  return `Olá, ${primeiroNome}! Aqui é a Equipe da Dra. Kelly Oliveira. ` +
-    `A ${pacientePrimeiroNome} indicou você para acompanhar o cuidado dela pelo app do Essentia, com o mesmo acesso que ela tem.\n\n` +
-    `1) Criar o seu acesso (só na primeira vez)\n` +
-    `Toque neste link e escolha a sua senha:\n${link ?? ''}\n` +
-    `Atenção: este link serve apenas para criar o acesso.\n\n` +
-    `2) Entrar no app (sempre que quiser)\n` +
-    `Depois de criar a senha, entre pelo link do aplicativo:\n${linkApp}\n` +
-    `Use o seu e-mail e a senha que você escolheu. Salve este link, ou instale o app na tela do celular (passo a passo abaixo).\n\n` +
-    `Qualquer dúvida, é só me chamar por aqui.\n\n---\n\n${RODAPE_INSTALACAO}`;
+  return `Olá, ${primeiroNome}! Aqui é a equipe da Dra. Kelly Oliveira. ` +
+    `A ${pacientePrimeiroNome} indicou você para acompanhar o cuidado dela pelo app do Essentia.\n\n` +
+    `1) Crie sua senha (só na primeira vez). Toque aqui:\n${link ?? ''}\n\n` +
+    `2) Depois, para entrar sempre, use este link:\n${linkApp}\n` +
+    `Seu e-mail e a senha que você criou.\n\n` +
+    `${DICA_INSTALACAO}\n\n` +
+    `Ficou com dúvida? É só responder aqui.`;
 }

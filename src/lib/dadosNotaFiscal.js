@@ -129,6 +129,26 @@ export function vendasSemNota(vendas, parcelasPorVenda) {
 }
 
 /**
+ * Situação da nota de uma venda (pedido de 2026-12-23: "quem teve nota emitida
+ * e quem não teve"). 'emitida' | 'enviada' (dados já foram para a contabilidade,
+ * falta a nota) | 'sem_envio' (paga, dados ainda não enviados) | 'sem_pagamento'
+ * (nenhuma parcela paga: ainda não há nota a emitir) | 'sem_paciente' (venda avulsa).
+ */
+export function statusNota(venda, parcelasDaVenda) {
+  if (venda?.nf_emitida) return 'emitida';
+  if (!venda?.paciente_id) return 'sem_paciente';
+  if (!(parcelasDaVenda ?? []).some(p => p.status === 'pago')) return 'sem_pagamento';
+  return venda.nf_enviada_em ? 'enviada' : 'sem_envio';
+}
+
+/** Contagem por situação, para o resumo do cartão. */
+export function resumoNotas(vendas, parcelasPorVenda) {
+  const r = { emitida: 0, enviada: 0, sem_envio: 0, sem_pagamento: 0, sem_paciente: 0 };
+  for (const v of vendas ?? []) r[statusNota(v, parcelasPorVenda?.[v.id])]++;
+  return r;
+}
+
+/**
  * Paciente NOVA só entra no lembrete "Emitir nota fiscal" depois que uma
  * consulta dela foi REALIZADA. Consulta que faltou, foi cancelada ou ainda não
  * aconteceu não gera nota. `realizadas` é um Set com os ids de paciente que têm

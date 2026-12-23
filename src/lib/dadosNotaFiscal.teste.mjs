@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { formatarCep, cpfValido, faltandoParaNota, montarPayloadNota, formatarCpf, enderecoEmUmaLinha, textoNota, vendasSemNota, titularDaNota } from './dadosNotaFiscal.js';
+import { formatarCep, cpfValido, faltandoParaNota, montarPayloadNota, formatarCpf, enderecoEmUmaLinha, textoNota, vendasSemNota, titularDaNota, statusNota, resumoNotas } from './dadosNotaFiscal.js';
 
 assert.equal(formatarCep('66010000'), '66010-000');
 assert.equal(formatarCep('660'), '660');
@@ -82,3 +82,16 @@ assert.equal(pn.payload.nf_outra_pessoa, false);
 assert.equal(pn.payload.nf_nome, null);
 assert.equal('nf_outra_pessoa' in montarPayloadNota({}).payload, false); // sem migration: nada novo no payload
 console.log('ok titular');
+
+// ── Situação da nota ──
+const pago = [{ status: 'pago' }], pend = [{ status: 'pendente' }];
+assert.equal(statusNota({ nf_emitida: true, paciente_id: 'a' }, pend), 'emitida');
+assert.equal(statusNota({ paciente_id: 'a' }, pago), 'sem_envio');
+assert.equal(statusNota({ paciente_id: 'a', nf_enviada_em: '2026-12-23T10:00:00Z' }, pago), 'enviada');
+assert.equal(statusNota({ paciente_id: 'a', nf_enviada_em: '2026-12-23T10:00:00Z' }, pend), 'sem_pagamento');
+assert.equal(statusNota({ paciente_id: null }, pago), 'sem_paciente');
+assert.equal(statusNota({ paciente_id: 'a' }, undefined), 'sem_pagamento');
+assert.deepEqual(resumoNotas(
+  [{ id: 1, paciente_id: 'a', nf_emitida: true }, { id: 2, paciente_id: 'b' }, { id: 3, paciente_id: 'c', nf_enviada_em: 'x' }],
+  { 1: pago, 2: pago, 3: pago }), { emitida: 1, enviada: 1, sem_envio: 1, sem_pagamento: 0, sem_paciente: 0 });
+console.log('ok statusNota');

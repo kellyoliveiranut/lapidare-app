@@ -11,6 +11,7 @@ import { criarVendaComParcelas } from '../lib/vendas.js';
 import { gerarParcelasComEntrada, validarEntrada, restanteACombinar, dividirEmParcelas, taxasPorLinha } from '../lib/parcelasEntrada.js';
 import { gravar } from '../lib/gravar.js';
 import { useSession } from '../lib/session.jsx';
+import { extrairPromessa, aplicarPromessaNaObs, textoLembretePromessa } from '../lib/promessaPagamento.js';
 
 import { confirmar as confirmarJanela } from '../lib/dialogos.js';
 /* ============================================================
@@ -492,12 +493,16 @@ export function NovaVendaModal({ pacientes = [], servicos, nutriId, pacienteFixo
    (caso da aba do perfil, onde a paciente é conhecida pelo contexto).
    ============================================================ */
 export function EditarParcelaModal({ parcela, venda, pacienteNome, onClose, onSaved }) {
-  const { secretaria } = useSession();
+  const { secretaria, user } = useSession();
   const [status, setStatus] = useState(parcela.status);
   const [dataPgto, setDataPgto] = useState(parcela.data_pgto ?? dataLocalISO());
   const [valor, setValor] = useState(String(parcela.valor));
   const [taxaCartao, setTaxaCartao] = useState(String(parcela.taxa_cartao ?? 0));
-  const [obs, setObs] = useState(parcela.obs ?? '');
+  const promessaInicial = extrairPromessa(parcela.obs) ?? '';
+  const [promessa, setPromessa] = useState(promessaInicial);
+  // A observação mostrada no campo não repete a promessa: ela tem campo próprio
+  // e é recolocada no texto ao salvar.
+  const [obs, setObs] = useState(aplicarPromessaNaObs(parcela.obs ?? '', ''));
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState(null);
 
@@ -519,11 +524,26 @@ export function EditarParcelaModal({ parcela, venda, pacienteNome, onClose, onSa
         data_pgto: status === 'pago' ? dataPgto : null,
         valor: valorBR(valor) || parcela.valor,
         taxa_cartao: taxaNum,
-        obs: obs.trim() || null,
+        obs: aplicarPromessaNaObs(obs.trim(), status === 'pago' ? '' : promessa) || null,
       })
       .eq('id', parcela.id), { rotulo: 'salvar a parcela' });
+    if (!r.ok) { setBusy(false); return setErro(r.msg); }
+    // Promessa nova ou com data trocada: cria a tarefa do dia, que aparece na
+    // Visão geral. Se a tarefa falhar, a parcela já está salva e o aviso diz isso.
+    if (status !== 'pago' && promessa && promessa !== promessaInicial && user?.id) {
+      const { error } = await supabase.from('lembretes_nutri').insert({
+        nutri_id: user.id, data: promessa,
+        texto: textoLembretePromessa({
+          pacienteNome: venda.paciente?.nome ?? pacienteNome,
+          valor: brl(valorEditNum), numero: parcela.numero, servico: venda.servico,
+        }),
+      });
+      if (error) {
+        setBusy(false);
+        return setErro('A parcela foi salva, mas não consegui criar o lembrete do dia da promessa: ' + error.message);
+      }
+    }
     setBusy(false);
-    if (!r.ok) return setErro(r.msg);
     onSaved();
   }
 
@@ -584,6 +604,24 @@ export function EditarParcelaModal({ parcela, venda, pacienteNome, onClose, onSa
       <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: -4, marginBottom: 8 }}>
         Líquido desta parcela: <strong>{brl(valorEditNum - taxaNum)}</strong>
       </div>
+
+      {status !== 'pago' && (
+        <>
+          <label className="form-lbl">Prometeu pagar em (opcional)</label>
+          <DateInput value={promessa} onChange={e => setPromessa(e.target.value)} />
+          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4, marginBottom: 8 }}>
+            {promessa
+              ? 'Ao salvar, cria uma tarefa para esse dia na Visão geral: "Cobrar ... prometeu pagar hoje".'
+              : 'Se a paciente combinou uma data, informe aqui: o Essentia avisa no dia.'}
+            {promessa && (
+              <button type="button" onClick={() => setPromessa('')}
+                style={{ marginLeft: 8, background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 12, padding: 0 }}>
+                Tirar promessa
+              </button>
+            )}
+          </div>
+        </>
+      )}
 
       <label className="form-lbl">Observação</label>
       <input value={obs} onChange={e => setObs(e.target.value)}
