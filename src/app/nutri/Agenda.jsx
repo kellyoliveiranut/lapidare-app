@@ -7,6 +7,8 @@ import { rotuloAgendadaPor } from '../../lib/agendadaPor.js';
 import DateInput from '../../components/DateInput.jsx';
 import NovaPacienteRapida from './_NovaPacienteRapida.jsx';
 import NotasDaSemana from './_NotasDaSemana.jsx';
+import CobrancasDoDia from './_CobrancasDoDia.jsx';
+import { modeloSalvo } from '../../lib/modelosMensagem.js';
 import { proximaADefinirPorPaciente } from '../../lib/aDefinir.js';
 import { TIPOS_RENOVACAO, ehTipoRenovacao, numeroDaRenovacao } from '../../lib/renovacao.js';
 import { mensagemRemarcacao } from '../../lib/mensagemRemarcacao.js';
@@ -1225,6 +1227,8 @@ export default function Agenda() {
         onSelecionarDia={(d) => { setDiaSelecionado(d); setDiaAberto(true); }}
       />
 
+      <CobrancasDoDia nutriId={user?.id} />
+
       <NotasDaSemana notas={notasPendentes} />
 
       {lembretes.length > 0 && (
@@ -1830,6 +1834,7 @@ function FaixaConvite({ convite, nutriId, onDispensar }) {
    PAINEL DE LEMBRETES DA SEMANA
    ============================================================ */
 function PainelLembretes({ lembretes, confirmadas = 0, semConfirmacao = 0, locais, enviadosLocais, onEnviar, onDesfazer, onCorrigirLocal }) {
+  const { profile: perfilMensagens } = useSession();
   const [copiadoId, setCopiadoId] = useState(null);
 
   async function copiarMensagem(id, texto) {
@@ -2022,10 +2027,12 @@ function PainelLembretes({ lembretes, confirmadas = 0, semConfirmacao = 0, locai
             : `${diaSemana}, ${dataFormatada}`;
           const msgRemarcarEncoded = encodeURIComponent(mensagemRemarcacao({
             nome: pacNome.split(' ')[0], quando: quandoRemarcar, hora: horaConsulta,
+            modelo: modeloSalvo(perfilMensagens?.mensagens_modelos, 'remarcacao'),
           }));
 
           const msgCancelarEncoded = encodeURIComponent(mensagemCancelamento({
             nome: pacNome.split(' ')[0], quando: quandoRemarcar, hora: horaConsulta,
+            modelo: modeloSalvo(perfilMensagens?.mensagens_modelos, 'cancelamento'),
           }));
 
           // Cache local tem prioridade para exibição imediata; fonte da verdade é o Supabase
