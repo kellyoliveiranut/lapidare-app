@@ -584,9 +584,9 @@ export default function Suplementacao({ pacienteId, nutriId, pacienteNome }) {
               </button>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 14 }}>
-              Escreva os itens e a posologia. Não altera a lista de suplementos da paciente.
+              Escreva os itens e a posologia. Não altera a lista de suplementos da paciente; o PDF fica registrado no histórico.
             </div>
-            <PrescricaoManual pacienteNome={pacienteNome ?? ''} contato={contato}
+            <PrescricaoManual pacienteId={pacienteId} pacienteNome={pacienteNome ?? ''} contato={contato}
               gerarPDF={(dados) => gerarPDFPrescricao(dados)} onGerado={() => setManualOpen(false)} />
           </div>
         </div>
