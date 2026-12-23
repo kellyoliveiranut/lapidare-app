@@ -11,6 +11,7 @@ import { bloqueadoNoPlano, ehAvulsa } from '../lib/planoPaciente.js';
 import { gravar } from '../lib/gravar.js';
 import { EVENTO_EBOOKS_VISTOS } from '../lib/avisosNutri.js';
 import { confirmar as confirmarJanela } from '../lib/dialogos.js';
+import { modoSimplesAtivo } from '../lib/modoSimplesAuto.js';
 import '../styles/paciente.css';
 import '../styles/modo-simples.css';
 
@@ -94,7 +95,8 @@ export default function PacienteLayout() {
   const isChat = location.pathname === '/paciente/chat';
   const primeiroNome = profile?.apelido || profile?.nome?.split(' ')[0] || '';
 
-  const modoSimples = !!profile?.modo_simples;
+  // Ligado pela nutri na ficha ou automático para quem tem mais de 50 anos (lib/modoSimplesAuto.js).
+  const modoSimples = modoSimplesAtivo(profile);
   const ehOnco = profile?.objetivo === 'Oncologia';
   // Modo simples: só Início + "Mais opções". Tudo que não está nos 4 botões da
   // Home vai para a lista do "Mais" (ver ITENS_SIMPLES).

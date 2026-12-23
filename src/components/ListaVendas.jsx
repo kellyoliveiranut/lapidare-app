@@ -5,6 +5,7 @@ import {
 } from '../lib/utils.js';
 import { restanteACombinar } from '../lib/parcelasEntrada.js';
 import { useSession } from '../lib/session.jsx';
+import { situacaoPromessa } from '../lib/promessaPagamento.js';
 
 /**
  * Lista de vendas com as parcelas expansíveis.
@@ -32,6 +33,7 @@ export default function ListaVendas({
   // A secretária não exclui (trava no banco): o botão nem aparece, em vez de
   // falhar com "nenhuma linha foi alterada".
   const { secretaria } = useSession();
+  const hojeISO = new Date().toLocaleDateString('en-CA');
   const [expandidas, setExpandidas] = useState({});
   const toggleExpand = (id) => setExpandidas(s => ({ ...s, [id]: !s[id] }));
 
@@ -138,6 +140,16 @@ export default function ListaVendas({
                       <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 2, fontStyle: 'italic' }}>"{p.obs}"</div>
                     )}
                   </div>
+                  {(() => {
+                    const sit = situacaoPromessa(p.obs, p.status, hojeISO);
+                    if (!sit) return null;
+                    const cor = sit === 'vencida' ? 'var(--red)' : sit === 'hoje' ? 'var(--orange)' : 'var(--text3)';
+                    return (
+                      <span title="Promessa de pagamento registrada na observação" style={{ fontSize: 11, fontWeight: 600, color: cor }}>
+                        <i className="ti ti-hand-finger" aria-hidden="true" /> {sit === 'vencida' ? 'Promessa vencida' : sit === 'hoje' ? 'Promete hoje' : 'Promessa'}
+                      </span>
+                    );
+                  })()}
                   <div style={{ fontWeight: 500 }}>{brl(p.valor)}</div>
                   <span style={{
                     fontSize: 11, padding: '2px 8px', borderRadius: 20,

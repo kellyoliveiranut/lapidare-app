@@ -5,7 +5,7 @@ import { brl, dataBR } from '../../lib/utils.js';
 import { copiarTexto } from '../../lib/copiarTexto.js';
 import { useSession } from '../../lib/session.jsx';
 import { mensagemContabilidade, linkWhatsContabilidade } from '../../lib/contabilidade.js';
-import { faltandoParaNota, textoNota, vendasSemNota } from '../../lib/dadosNotaFiscal.js';
+import { faltandoParaNota, textoNota, vendasSemNota, resumoNotas } from '../../lib/dadosNotaFiscal.js';
 
 /* ============================================================
    NOTAS FISCAIS A EMITIR (Financeiro real)
@@ -26,8 +26,12 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
   const [pacientes, setPacientes] = useState({});
   const [msg, setMsg] = useState(null);
   const [ocupada, setOcupada] = useState(null);
+  const [verEmitidas, setVerEmitidas] = useState(false);
 
   const pendentes = useMemo(() => vendasSemNota(vendas, parcelasPorVenda), [vendas, parcelasPorVenda]);
+  const resumo = useMemo(() => resumoNotas(vendas, parcelasPorVenda), [vendas, parcelasPorVenda]);
+  // As 40 notas emitidas mais recentes (vendas já vêm da mais nova para a mais antiga).
+  const emitidas = useMemo(() => (vendas ?? []).filter(v => v.nf_emitida && v.paciente_id).slice(0, 40), [vendas]);
   const idsChave = useMemo(() => [...new Set(pendentes.map(v => v.paciente_id))].sort().join(','), [pendentes]);
 
   useEffect(() => {
@@ -47,7 +51,7 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
     return () => { vivo = false; };
   }, [idsChave]);
 
-  if (pendentes.length === 0) return null;
+  if (pendentes.length === 0 && emitidas.length === 0) return null;
 
   async function copiar(v) {
     const p = pacientes[v.paciente_id];
@@ -58,8 +62,10 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
       : { tipo: 'erro', texto: 'Não consegui copiar. Selecione e copie manualmente.' });
   }
 
-  // Abre o WhatsApp da contabilidade com os dados das notas (uma ou todas).
-  function enviarContabilidade(lista) {
+  // Abre o WhatsApp da contabilidade com os dados das notas (uma ou todas) e
+  // registra o envio (vendas.nf_enviada_em). O app não vê o WhatsApp: o registro
+  // é do clique. A janela abre antes de qualquer await (Safari barra popup depois).
+  async function enviarContabilidade(lista) {
     if (!zap.trim()) { setMsg({ tipo: 'erro', texto: 'Cadastre o WhatsApp da contabilidade em Personalização.' }); return; }
     const faltando = lista.filter(v => !pacientes[v.paciente_id]);
     if (faltando.length) { setMsg({ tipo: 'erro', texto: 'Os dados das pacientes ainda estão carregando. Tente de novo.' }); return; }
@@ -68,6 +74,16 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
     if (!url) { setMsg({ tipo: 'erro', texto: 'Número da contabilidade inválido.' }); return; }
     window.open(url, '_blank', 'noopener');
     setMsg(null);
+    const r = await gravar(
+      supabase.from('vendas').update({ nf_enviada_em: new Date().toISOString() }).in('id', lista.map(v => v.id)),
+      { rotulo: 'registrar o envio à contabilidade', esperado: lista.length });
+    if (!r.ok) {
+      setMsg({ tipo: 'erro', texto: /nf_enviada_em/.test(r.msg ?? '')
+        ? 'O WhatsApp abriu, mas o app ainda não guarda "enviada à contabilidade" (falta rodar o SQL novo).'
+        : `O WhatsApp abriu, mas não consegui registrar o envio: ${r.msg}` });
+      return;
+    }
+    onMudou?.();
   }
 
   async function marcarEmitida(v) {
@@ -95,7 +111,7 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontFamily: 'var(--font-serif)', fontSize: 15 }}>Notas fiscais a emitir</div>
           <div style={{ fontSize: 12, color: 'var(--text3)' }}>
-            {pendentes.length} venda{pendentes.length === 1 ? '' : 's'} paga{pendentes.length === 1 ? '' : 's'} sem nota
+            {resumo.sem_envio} sem envio · {resumo.enviada} enviada{resumo.enviada === 1 ? '' : 's'} à contabilidade, aguardando · {resumo.emitida} emitida{resumo.emitida === 1 ? '' : 's'}
             {incompletas > 0 && ` · ${incompletas} com dados da paciente incompletos`}
           </div>
         </div>
@@ -127,6 +143,11 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
                   <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>
                     {brl(Number(v.valor_total))} · {dataBR(v.data_venda)}
                   </div>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: v.nf_enviada_em ? '#0369a1' : 'var(--orange, #e67e22)' }}>
+                    {v.nf_enviada_em
+                      ? `Dados enviados à contabilidade em ${new Date(v.nf_enviada_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · aguardando a nota`
+                      : 'Dados ainda não enviados à contabilidade'}
+                  </div>
                   {falta && (
                     <div style={{ fontSize: 11.5, color: falta.length ? 'var(--orange, #e67e22)' : 'var(--green, #3a7a46)' }}>
                       {falta.length ? `Falta: ${falta.join(', ')}` : 'Dados completos'}
@@ -147,6 +168,28 @@ export default function NotasAEmitir({ vendas, parcelasPorVenda, onMudou }) {
               </div>
             );
           })}
+          {pendentes.length === 0 && (
+            <div style={{ fontSize: 13, color: 'var(--green, #3a7a46)', padding: '6px 0' }}>Nenhuma venda paga está sem nota. 🎉</div>
+          )}
+
+          {emitidas.length > 0 && (
+            <div style={{ marginTop: 12, borderTop: '0.5px solid var(--border)', paddingTop: 10 }}>
+              <button type="button" className="btn-outline" style={{ fontSize: 12 }}
+                onClick={() => setVerEmitidas(v => !v)} aria-expanded={verEmitidas}>
+                {verEmitidas ? 'Esconder' : 'Ver'} notas já emitidas ({emitidas.length} mais recentes)
+              </button>
+              {verEmitidas && emitidas.map(v => (
+                <div key={v.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: '0.5px solid var(--border)', fontSize: 13 }}>
+                  <i className="ti ti-circle-check" style={{ color: 'var(--green, #3a7a46)' }} aria-hidden="true" />
+                  <div style={{ flex: 1 }}>
+                    {v.paciente?.nome ?? 'Paciente'} · {v.servico}
+                    <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>{brl(Number(v.valor_total))} · venda de {dataBR(v.data_venda)}</div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--green, #3a7a46)' }}>NF emitida</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

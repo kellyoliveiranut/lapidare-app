@@ -80,6 +80,14 @@ export function useNotasPendentes(nutriId, pacienteId = null) {
     if (!url) { janela?.close(); setMsg({ tipo: 'erro', texto: 'Número da contabilidade inválido.' }); return; }
     if (janela) janela.location.href = url; else window.open(url, '_blank', 'noopener');
     setMsg(null);
+    // Registra o envio das vendas (vendas.nf_enviada_em) para o Financeiro mostrar
+    // "enviada à contabilidade". Melhor esforço: sem a coluna (SQL de 2026-12-23
+    // ainda não rodado) ou com erro, o envio já aconteceu e nada quebra.
+    const idsVenda = lista.map(i => i.venda?.id).filter(Boolean);
+    if (idsVenda.length) {
+      await gravar(supabase.from('vendas').update({ nf_enviada_em: new Date().toISOString() }).in('id', idsVenda),
+        { esperado: idsVenda.length, rotulo: 'registrar o envio à contabilidade' });
+    }
   }
 
   async function emitida(tipo, id) {

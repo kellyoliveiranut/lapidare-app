@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { textoPromessa, extrairPromessa, aplicarPromessaNaObs, situacaoPromessa, textoLembretePromessa } from './promessaPagamento.js';
+assert.equal(textoPromessa('2026-12-28'), 'Promessa de pagamento em 28/12/2026');
+assert.equal(textoPromessa(''), '');
+assert.equal(extrairPromessa('Promessa de pagamento em 28/12/2026'), '2026-12-28');
+assert.equal(extrairPromessa('adiantou · Promessa de pagamento em 05/01/2027'), '2027-01-05');
+assert.equal(extrairPromessa('sem promessa'), null);
+assert.equal(extrairPromessa(null), null);
+assert.equal(extrairPromessa('Promessa de pagamento em 31/02/2026'), null);
+assert.equal(aplicarPromessaNaObs('', '2026-12-28'), 'Promessa de pagamento em 28/12/2026');
+assert.equal(aplicarPromessaNaObs('pagou parcial', '2026-12-28'), 'Promessa de pagamento em 28/12/2026 · pagou parcial');
+assert.equal(aplicarPromessaNaObs('Promessa de pagamento em 10/12/2026 · pagou parcial', '2026-12-28'), 'Promessa de pagamento em 28/12/2026 · pagou parcial');
+assert.equal(aplicarPromessaNaObs('Promessa de pagamento em 10/12/2026 · pagou parcial', ''), 'pagou parcial');
+assert.equal(aplicarPromessaNaObs('Promessa de pagamento em 10/12/2026', ''), '');
+assert.equal(aplicarPromessaNaObs(null, ''), '');
+const o = 'Promessa de pagamento em 28/12/2026';
+assert.equal(situacaoPromessa(o, 'pendente', '2026-12-27'), 'futura');
+assert.equal(situacaoPromessa(o, 'pendente', '2026-12-28'), 'hoje');
+assert.equal(situacaoPromessa(o, 'atrasado', '2026-12-29'), 'vencida');
+assert.equal(situacaoPromessa(o, 'pago', '2026-12-29'), null);
+assert.equal(situacaoPromessa('x', 'pendente', '2026-12-29'), null);
+assert.equal(textoLembretePromessa({ pacienteNome: 'Ana', valor: 'R$ 300,00', numero: 2, servico: 'Essentia' }),
+  'Cobrar Ana: prometeu pagar R$ 300,00 hoje (parcela 2 · Essentia)');
+console.log('ok promessaPagamento');
