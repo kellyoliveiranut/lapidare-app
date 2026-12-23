@@ -10,6 +10,7 @@ import NotasDaSemana from './_NotasDaSemana.jsx';
 import { proximaADefinirPorPaciente } from '../../lib/aDefinir.js';
 import { TIPOS_RENOVACAO, ehTipoRenovacao, numeroDaRenovacao } from '../../lib/renovacao.js';
 import { mensagemRemarcacao } from '../../lib/mensagemRemarcacao.js';
+import { mensagemCancelamento } from '../../lib/mensagemCancelamento.js';
 import { feriadoDe } from '../../lib/feriados.js';
 import { useNotasPendentes } from '../../lib/useNotasPendentes.js';
 import { linkConvite, mensagemConviteEncoded } from '../../lib/convite.js';
@@ -2023,6 +2024,10 @@ function PainelLembretes({ lembretes, confirmadas = 0, semConfirmacao = 0, locai
             nome: pacNome.split(' ')[0], quando: quandoRemarcar, hora: horaConsulta,
           }));
 
+          const msgCancelarEncoded = encodeURIComponent(mensagemCancelamento({
+            nome: pacNome.split(' ')[0], quando: quandoRemarcar, hora: horaConsulta,
+          }));
+
           // Cache local tem prioridade para exibição imediata; fonte da verdade é o Supabase
           const localTs = enviadosLocais.get(l.id);
           const dbTs = l.lembrete_enviado_em;
@@ -2176,6 +2181,21 @@ function PainelLembretes({ lembretes, confirmadas = 0, semConfirmacao = 0, locai
                     }}
                   >
                     <i className="ti ti-calendar-event" aria-hidden="true" /> Avisar remarcação
+                  </a>
+                )}
+
+                {temTelefone && (
+                  <a
+                    href={`https://wa.me/${telFormatado}?text=${msgCancelarEncoded}`}
+                    target="_blank" rel="noreferrer"
+                    className="btn-outline"
+                    title="Abre o WhatsApp avisando que a consulta foi cancelada. Só abre a mensagem: o cancelamento no app é feito à parte"
+                    style={{
+                      fontSize: 12, minHeight: enviado ? 40 : 44, padding: '0 14px',
+                      textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6,
+                    }}
+                  >
+                    <i className="ti ti-calendar-off" aria-hidden="true" /> Avisar cancelamento
                   </a>
                 )}
 

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { mensagemAcesso } from './mensagemAcesso.js';
+const link = 'https://kelly-onco.netlify.app/signup-paciente/n1/tok';
+const nova = mensagemAcesso({ primeiroNome: 'Rosa', objetivo: 'Oncologia', link, temConta: false });
+assert.ok(nova.startsWith('Olá, Rosa!'));
+assert.ok(nova.includes(link));
+assert.ok(nova.includes('https://kelly-onco.netlify.app/login'));
+assert.ok(nova.includes('Adicionar à Tela de Início'));
+assert.ok(nova.length < 650, `acesso novo deve ser curto (${nova.length})`);
+assert.ok(!nova.includes('---'));
+const com = mensagemAcesso({ primeiroNome: 'Rosa', link: 'https://kelly-onco.netlify.app', temConta: true });
+assert.ok(com.includes('Esqueci minha senha'));
+assert.ok(com.length < 420, `acesso com conta deve ser curto (${com.length})`);
+console.log('ok mensagemAcesso', nova.length, com.length);
