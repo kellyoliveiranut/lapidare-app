@@ -4,6 +4,7 @@ import { useSession } from '../../lib/session.jsx';
 import { ativarNotificacoes, desativarNotificacoes } from '../../lib/push.js';
 import { gravar } from '../../lib/gravar.js';
 import Secretaria from './_Secretaria.jsx';
+import { MODELOS_PADRAO, ROTULOS_MODELOS, modeloDe, modelosParaGravar } from '../../lib/modelosMensagem.js';
 
 import { confirmar as confirmarJanela, avisar as avisarJanela } from '../../lib/dialogos.js';
 const TIPOGRAFIAS = [
@@ -39,6 +40,7 @@ export default function Personalizacao() {
     contabilidade_nome: '',
     contabilidade_whatsapp: '',
     farmacia_nome: '',      // nome da farmácia (saudação do e-mail)
+    modelos: { ...MODELOS_PADRAO }, // textos das mensagens de WhatsApp (remarcação, cancelamento, cobrança)
   });
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState(null);
@@ -62,6 +64,7 @@ export default function Personalizacao() {
       contabilidade_nome: profile.contabilidade_nome ?? '',
       contabilidade_whatsapp: profile.contabilidade_whatsapp ?? '',
       farmacia_nome: profile.farmacia_nome ?? '',
+      modelos: Object.fromEntries(Object.keys(MODELOS_PADRAO).map(k => [k, modeloDe(profile.mensagens_modelos, k)])),
     });
   }, [profile]);
 
@@ -86,6 +89,9 @@ export default function Personalizacao() {
       ...(('contabilidade_whatsapp' in (profile ?? {})) || form.contabilidade_whatsapp.trim()
         ? { contabilidade_nome: form.contabilidade_nome.trim() || null,
             contabilidade_whatsapp: form.contabilidade_whatsapp.trim() || null } : {}),
+      // Textos das mensagens: só grava se a coluna existe (migration 2026-12-23) ou se ela mudou algum texto.
+      ...(('mensagens_modelos' in (profile ?? {})) || modelosParaGravar(form.modelos)
+        ? { mensagens_modelos: modelosParaGravar(form.modelos) } : {}),
       ...(('farmacia_email_2' in (profile ?? {})) || form.farmacia_email_2.trim()
         ? { farmacia_email_2: form.farmacia_email_2.trim() || null } : {}),
     }).eq('id', user.id), { rotulo: 'salvar a personalização' });
@@ -359,6 +365,31 @@ export default function Personalizacao() {
             <input type="tel" value={form.contabilidade_whatsapp}
               onChange={e => setForm(f => ({ ...f, contabilidade_whatsapp: e.target.value }))}
               placeholder="+55 41 99999-9999" />
+          </div>
+
+          {/* Mensagens do WhatsApp — textos editáveis */}
+          <div className="card" style={{ padding: 18, marginBottom: 14 }}>
+            <div className="card-title" style={{ marginBottom: 4 }}>Mensagens do WhatsApp</div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 12 }}>
+              Textos que a secretária envia com um toque. Os trechos entre chaves são trocados na hora do envio
+              (nome da paciente, data da consulta, valor…). A secretária sempre confere antes de enviar.
+            </div>
+            {Object.keys(MODELOS_PADRAO).map(k => (
+              <div key={k} style={{ marginBottom: 14 }}>
+                <label className="form-lbl">{ROTULOS_MODELOS[k].titulo}</label>
+                <textarea rows={4} value={form.modelos[k]}
+                  onChange={e => setForm(f => ({ ...f, modelos: { ...f.modelos, [k]: e.target.value } }))} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text3)' }}>Marcadores: {ROTULOS_MODELOS[k].marcadores}</span>
+                  {form.modelos[k] !== MODELOS_PADRAO[k] && (
+                    <button type="button" className="btn-outline" style={{ fontSize: 11 }}
+                      onClick={() => setForm(f => ({ ...f, modelos: { ...f.modelos, [k]: MODELOS_PADRAO[k] } }))}>
+                      Voltar ao texto padrão
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Cores */}

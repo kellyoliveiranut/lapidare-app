@@ -14,9 +14,26 @@ import { brl } from '../../lib/utils.js';
 export default function NotasDaSemana({ notas }) {
   const navigate = useNavigate();
   const [aberto, setAberto] = useState(false);
-  const { vendas, soPacientes, itens, zap, msg, enviarContabilidade, emitida, DIAS } = notas;
+  const { vendas, soPacientes, itens, antigas, zap, msg, enviarContabilidade, emitida, DIAS } = notas;
   const total = itens.length;
-  if (total === 0 && !msg) return null;
+  const avisoAntigas = antigas > 0 && (
+    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: total === 0 ? 0 : 8 }}>
+      <i className="ti ti-alert-circle" aria-hidden="true" /> {antigas} venda{antigas === 1 ? '' : 's'} com mais de {DIAS} dias
+      {' '}ainda sem nota fiscal.{' '}
+      <button type="button" onClick={() => navigate('/nutri/financeiro')} style={{
+        background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
+        color: 'var(--gold-deep, #8a6d3b)', textDecoration: 'underline',
+      }}>Ver no Financeiro</button>
+    </div>
+  );
+  if (total === 0 && !msg && !avisoAntigas) return null;
+  if (total === 0 && !msg) {
+    return (
+      <div style={{ marginBottom: 16, borderRadius: 12, border: '1px solid var(--border)', background: '#faf5ea', padding: '10px 14px' }}>
+        {avisoAntigas}
+      </div>
+    );
+  }
   const semZap = !zap.trim();
   const dicaZap = 'Cadastre o WhatsApp da contabilidade em Personalização';
 
@@ -68,6 +85,7 @@ export default function NotasDaSemana({ notas }) {
         )}
       </div>
       {msg && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6 }}>{msg.texto}</div>}
+      {avisoAntigas}
       {aberto && (
         <div style={{ marginTop: 8 }}>
           {vendas.map(v => linha('v' + v.id, v.paciente?.nome ?? 'Venda avulsa',

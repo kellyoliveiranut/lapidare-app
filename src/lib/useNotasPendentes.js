@@ -24,6 +24,7 @@ export function useNotasPendentes(nutriId, pacienteId = null) {
   const [pacientes, setPacientes] = useState([]);
   const [realizadas, setRealizadas] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [antigas, setAntigas] = useState(0);
 
   const carregar = useCallback(async () => {
     if (!nutriId) return;
@@ -37,7 +38,13 @@ export function useNotasPendentes(nutriId, pacienteId = null) {
       .eq('nutri_id', nutriId).eq('nf_emitir', true)
       .gte('created_at', desde).order('created_at', { ascending: false });
     if (pacienteId) { qv = qv.eq('paciente_id', pacienteId); qp = qp.eq('id', pacienteId); }
-    const [v, p] = await Promise.all([qv, qp]);
+    // Vendas marcadas para nota que já saíram da janela de 7 dias e seguem sem nota:
+    // o cartão da Agenda só avisa quantas são (a lista completa fica no Financeiro).
+    const qa = pacienteId ? null : supabase.from('vendas')
+      .select('id', { count: 'exact', head: true })
+      .eq('nutri_id', nutriId).eq('nf_lembrar', true).eq('nf_emitida', false).lt('created_at', desde);
+    const [v, p, a] = await Promise.all([qv, qp, qa ?? Promise.resolve(null)]);
+    setAntigas(a && !a.error ? (a.count ?? 0) : 0);
     setVendas(v.error ? [] : (v.data ?? []));
     const lista = p.error ? [] : (p.data ?? []);
     setPacientes(lista);
@@ -100,5 +107,5 @@ export function useNotasPendentes(nutriId, pacienteId = null) {
     carregar();
   }
 
-  return { vendas, soPacientes, itens, idsPendentes, zap, msg, setMsg, enviarContabilidade, emitida, recarregar: carregar, DIAS };
+  return { vendas, soPacientes, itens, idsPendentes, antigas, zap, msg, setMsg, enviarContabilidade, emitida, recarregar: carregar, DIAS };
 }
